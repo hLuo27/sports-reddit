@@ -9,7 +9,6 @@
 *.log
 .env
 .coverage
-notebooks/
 data/ref/*
 data/results/*
 plots/*
