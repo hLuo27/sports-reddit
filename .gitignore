@@ -1,0 +1,16 @@
+*.ipynb_checkpoints/
+*.idea/
+*__pycache__/
+*packages/
+*.Rhistory
+*.html
+*.exe
+*.spec
+*.log
+.env
+.coverage
+notebooks/
+data/ref/*
+data/results/*
+plots/*
+data/model/*
