@@ -4,7 +4,7 @@ from dotenv import load_dotenv
 base_dir = os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
 load_dotenv(f'{base_dir}.env')
 
-ignored_folders = []
+ignored_folders = [f'{base_dir}data/reddit/']
 for fdr in ignored_folders:
     if not os.path.exists(fdr):
         os.makedirs(fdr)
