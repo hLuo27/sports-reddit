@@ -4,6 +4,7 @@ import praw
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
+import pytz
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -29,8 +30,11 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     :param num_posts: int
     :return: pd.DataFrame
     """
+    if num_posts > 900:
+        utils.logger.warning(f"Reddit limits the number of queries to <1k")
+
     subreddit = reddit.subreddit(subreddit_name)
-    utils.logger.info(f"Successfully connected to subreddit at {subreddit.url}")
+    utils.logger.info(f"Querying latest posts in subreddit at {subreddit.url}")
 
     df_posts = []
     for submission in tqdm(subreddit.new(limit=num_posts), total=num_posts):
@@ -38,7 +42,7 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
             post_author = np.nan
         else:
             post_author = submission.author.id
-            
+
         # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
         df_posts += [{'title': submission.title,
                       'post_id': submission.id,
@@ -55,4 +59,14 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
                       }]
 
     df_posts = pd.DataFrame(df_posts)
+    if len(df_posts) == 0:
+        raise ValueError(f"No posts found in this subreddit")
+
+    # Add column for when post was created in ET
+    df_posts['created_et'] = (pd.to_datetime(df_posts['created_utc'], unit='s')
+                              .dt.tz_localize(pytz.utc)
+                              .dt.tz_convert(pytz.timezone('US/Eastern'))
+                              )
+    df_posts = utils.move_cols(df_posts, 'created_utc', ['created_et'])
+
     return df_posts
