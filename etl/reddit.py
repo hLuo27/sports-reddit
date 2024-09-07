@@ -68,6 +68,7 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     df_posts['created_et'] = (pd.to_datetime(df_posts['created_utc'], unit='s')
                               .dt.tz_localize(pytz.utc)
                               .dt.tz_convert(pytz.timezone('US/Eastern'))
+                              .dt.tz_localize(None)  # remove time zone so we can export to Excel
                               )
     df_posts = utils.move_cols(df_posts, 'created_utc', ['created_et'])
 
