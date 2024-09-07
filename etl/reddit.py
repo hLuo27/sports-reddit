@@ -1,0 +1,58 @@
+import os
+import sys
+import praw
+import numpy as np
+import pandas as pd
+from tqdm import tqdm
+
+base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
+            .replace("etl/../", "")
+            )
+sys.path.insert(1, base_dir)
+
+import src.config as cfg
+import src.utils as utils
+
+reddit = praw.Reddit(
+    client_id=cfg.REDDIT_CLIENT_ID,
+    client_secret=cfg.REDDIT_KEY,
+    user_agent=cfg.USER_AGENT,
+)
+
+utils.logger.info(f"Successfully connected to Reddit in read-only mode={reddit.read_only}")
+
+
+def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
+    """
+    Get posts in a specific subreddit
+    :param subreddit_name: str
+    :param num_posts: int
+    :return: pd.DataFrame
+    """
+    subreddit = reddit.subreddit(subreddit_name)
+    utils.logger.info(f"Successfully connected to subreddit at {subreddit.url}")
+
+    df_posts = []
+    for submission in tqdm(subreddit.new(limit=num_posts), total=num_posts):
+        if submission.author is None or 'id' not in dir(submission.author):
+            post_author = np.nan
+        else:
+            post_author = submission.author.id
+            
+        # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
+        df_posts += [{'title': submission.title,
+                      'post_id': submission.id,
+                      'url': submission.url,
+                      'author': post_author,
+                      'created_utc': submission.created_utc,  # in Unix Time
+                      'selfpost': submission.is_self,  # self-post is text the user wrote - other option is a link post
+                      'original_content': submission.is_original_content,
+                      # has submission been set as original content?
+                      'score': submission.score,  # number of upvotes
+                      'upvote_raio': submission.upvote_ratio,  # % of upvotes from all votes on the post
+                      'flair': submission.link_flair_text,  # topic classification
+                      'text': submission.selftext,
+                      }]
+
+    df_posts = pd.DataFrame(df_posts)
+    return df_posts
