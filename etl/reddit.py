@@ -38,10 +38,12 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
 
     df_posts = []
     for submission in tqdm(subreddit.new(limit=num_posts), total=num_posts):
-        if submission.author is None or 'id' not in dir(submission.author):
+        try:
+            if submission.author is None:
+                raise AttributeError("Author deleted their account")
+            post_author = submission.author.id  # if they were banned, they won't have a value for 'id'
+        except AttributeError:
             post_author = np.nan
-        else:
-            post_author = submission.author.id
 
         # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
         df_posts += [{'title': submission.title,
