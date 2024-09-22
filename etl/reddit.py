@@ -42,7 +42,7 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
         try:
             if submission.author is None:
                 raise AttributeError("Author deleted their account")
-            post_author = submission.author.id  # if they were banned, they won't have a value for 'id'
+            post_author = submission.author.name  # if they were banned, they won't have a value for 'name'
         except AttributeError:
             post_author = np.nan
 
