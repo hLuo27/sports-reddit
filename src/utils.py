@@ -1,6 +1,7 @@
 import logging
 from typing import List
 import pandas as pd
+import pytz
 
 logging.basicConfig(format="%(asctime)s [%(filename)s:%(lineno)d] [%(levelname)s] %(message)s",
                     handlers=[logging.StreamHandler()])
@@ -36,3 +37,16 @@ def move_cols(df: pd.DataFrame, preceding_col: str, cols_to_move: List[str]) -> 
         col_list.insert(preceding_index + 1 + i, col)
 
     return df[col_list]
+
+
+def convert_utc(s: pd.Series) -> pd.Series:
+    """
+    Helper function to convert timestamp UTC like 1420473399 -> 2015-01-05 10:56:39
+    :param s: pd.Series[int]
+    :return: pd.Series[datetime]
+    """
+    return (pd.to_datetime(s, unit='s')
+            .dt.tz_localize(pytz.utc)
+            .dt.tz_convert(pytz.timezone('US/Eastern'))
+            .dt.tz_localize(None)  # remove time zone so we can export to Excel
+            )
