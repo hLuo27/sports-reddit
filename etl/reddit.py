@@ -5,6 +5,7 @@ import numpy as np
 import pandas as pd
 from tqdm import tqdm
 import pytz
+import time
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -59,6 +60,8 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
                       'flair': submission.link_flair_text,  # topic classification
                       'text': submission.selftext,
                       }]
+
+        time.sleep(1)  # avoid 429 too many requests
 
     df_posts = pd.DataFrame(df_posts)
     if len(df_posts) == 0:
