@@ -2,6 +2,7 @@ import logging
 from typing import List
 import pandas as pd
 import pytz
+from datetime import datetime, timezone
 
 logging.basicConfig(format="%(asctime)s [%(filename)s:%(lineno)d] [%(levelname)s] %(message)s",
                     handlers=[logging.StreamHandler()])
@@ -50,3 +51,21 @@ def convert_utc(s: pd.Series) -> pd.Series:
             .dt.tz_convert(pytz.timezone('US/Eastern'))
             .dt.tz_localize(None)  # remove time zone so we can export to Excel
             )
+
+
+def convert_to_utc_timestamp(date_str: str) -> int:
+    """
+    Takes a date in ET and converts it to a Unix UTC timestamp.
+    :param date_str: str - Date string in the format YYYY-MM-DD
+    :return: int - Unix timestamp in UTC
+    """
+    # convert to datetime
+    local_dt = datetime.strptime(date_str, "%Y-%m-%d")
+
+    # add ET info
+    eastern = pytz.timezone("America/New_York")
+    et_dt = eastern.localize(local_dt)
+
+    # convert to UTC and replace int
+    utc_dt = et_dt.astimezone(timezone.utc)
+    return int(utc_dt.timestamp())
