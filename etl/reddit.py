@@ -4,7 +4,7 @@ import praw
 import numpy as np
 import pandas as pd
 from tqdm import tqdm
-import pytz
+import requests
 import time
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
@@ -77,3 +77,45 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     utils.logger.info(f"Successfully finished processing posts for {subreddit_name} subreddit.")
 
     return df_posts
+
+
+def get_posts_historical(subreddit_name: str, start_date: str) -> pd.DataFrame:
+    """
+    Use Arctic Shift API to get historical posts from subreddit_name
+    :param subreddit_name: str
+    :param start_date: str
+    :return: pd.DataFrame
+    """
+    timestamp_utc = utils.convert_to_utc_timestamp(start_date)
+
+    # limit for # requests must be in [1, 100]. Search for all posts AFTER timestamp_utc
+    query_url = f"https://arctic-shift.photon-reddit.com/api/posts/search?sort=asc&after={timestamp_utc}&subreddit={subreddit_name}&limit=100"
+
+    r = requests.get(query_url, headers={'User-Agent': cfg.USER_AGENT})
+    if r.status_code == 200:
+        df_posts = pd.DataFrame(r.json()['data'])
+
+        post_cols_arcticshift = ['title', 'id', 'author', 'created_utc', 'is_self', 'is_original_content', 'score',
+                                 'upvote_ratio',
+                                 'link_flair_text', 'selftext', 'permalink', 'url']
+
+        # rename to align with results from Reddit API
+        rename_dict = {'id': 'post_id',
+                       'is_self': 'selfpost',
+                       'is_original_content': 'original_content',
+                       'link_flair_text': 'flair',
+                       }
+
+        missing_cols = set(post_cols_arcticshift) - set(df_posts.columns)
+        if len(missing_cols) > 0:
+            utils.logger.warning(f"Missing columns present in Reddit's API: {missing_cols}")
+            post_cols_arcticshift = [col for col in post_cols_arcticshift if col not in missing_cols]  # maintain order
+
+        df_posts = df_posts[post_cols_arcticshift].rename(rename_dict, axis=1)
+
+        # Add column for when post was created in ET
+        df_posts['created_et'] = utils.convert_utc(df_posts['created_utc'])
+        df_posts = utils.move_cols(df_posts, 'created_utc', ['created_et'])
+        return df_posts
+    else:
+        raise Exception(f"Got API error code {r.status_code}: {r.reason}")
