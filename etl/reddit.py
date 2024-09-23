@@ -117,3 +117,6 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
         return df_posts
     else:
         raise Exception(f"Got API error code {r.status_code}: {r.reason}")
+
+def get_all_posts():
+    df
