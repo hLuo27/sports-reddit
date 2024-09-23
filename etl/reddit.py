@@ -79,15 +79,13 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     return df_posts
 
 
-def get_posts_historical(subreddit_name: str, start_date: str) -> pd.DataFrame:
+def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFrame:
     """
     Use Arctic Shift API to get historical posts from subreddit_name
     :param subreddit_name: str
-    :param start_date: str
+    :param timestamp_utc: str
     :return: pd.DataFrame
     """
-    timestamp_utc = utils.convert_to_utc_timestamp(start_date)
-
     # limit for # requests must be in [1, 100]. Search for all posts AFTER timestamp_utc
     query_url = f"https://arctic-shift.photon-reddit.com/api/posts/search?sort=asc&after={timestamp_utc}&subreddit={subreddit_name}&limit=100"
 
