@@ -55,7 +55,7 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
                       'original_content': submission.is_original_content,
                       # has submission been set as original content?
                       'score': submission.score,  # number of upvotes
-                      'upvote_raio': submission.upvote_ratio,  # % of upvotes from all votes on the post
+                      'upvote_ratio': submission.upvote_ratio,  # % of upvotes from all votes on the post
                       'flair': submission.link_flair_text,  # topic classification
                       'text': submission.selftext,
                       'permalink': submission.permalink,  # permanent location on reddit
@@ -117,6 +117,3 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
         return df_posts
     else:
         raise Exception(f"Got API error code {r.status_code}: {r.reason}")
-
-def get_all_posts():
-    df
