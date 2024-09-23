@@ -49,7 +49,6 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
         # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
         df_posts += [{'title': submission.title,
                       'post_id': submission.id,
-                      'url': submission.url,
                       'author': post_author,
                       'created_utc': submission.created_utc,  # in Unix Time
                       'selfpost': submission.is_self,  # self-post is text the user wrote - other option is a link post
@@ -59,6 +58,8 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
                       'upvote_raio': submission.upvote_ratio,  # % of upvotes from all votes on the post
                       'flair': submission.link_flair_text,  # topic classification
                       'text': submission.selftext,
+                      'permalink': submission.permalink,  # permanent location on reddit
+                      'url': submission.url,  # may be a link to a non-reddit URL
                       }]
 
         time.sleep(1)  # avoid 429 too many requests
