@@ -126,6 +126,7 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     :param df_posts: pd.DataFrame
     :return: pd.DataFrame
     """
+    utils.logger.info(f"Querying all comments for {df_posts.shape[0]} posts")
     df_comments = []
 
     for post_id in tqdm(df_posts['post_id'].unique()):
