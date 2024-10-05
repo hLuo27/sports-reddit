@@ -158,6 +158,7 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
             time.sleep(1)  # avoid 429 too many requests
 
     df_comments = pd.DataFrame(df_comments)
+    df_comments.to_excel(f"{base_dir}data/reddit/temp.xlsx", index=False)
     if len(df_comments) == 0:
         raise ValueError("No comments found in any posts")
 
@@ -233,9 +234,13 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
             df_posts_historical = pd.DataFrame()
 
         df_posts_all = (pd.concat([df_posts_latest, df_posts_historical], axis=0)
-                        .sort_values('created_utc', ascending=False)
+                        .sort_values('created_et', ascending=False)
                         .drop_duplicates(subset=['post_id'])
                         )
+
+        df_posts_all['created_et_date'] = pd.to_datetime(df_posts_all['created_et']).dt.strftime('%Y-%m-%d')
+        df_posts_all = df_posts_all.loc[(start_date <= df_posts_all['created_et_date'])
+                                        & (df_posts_all['created_et_date'] <= end_date)].copy()
     else:
         utils.logger.info("All posts already recently covered")
         df_posts_all = df_posts_latest.copy()
@@ -252,4 +257,4 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
 
 if __name__ == "__main__":
     # post-COVID seasons 2021-22, 2022-23, 2023-24
-    pull_reddit(subreddit_name="leafs", start_date="2023-07-01", end_date="2024-06-30")
+    pull_reddit(subreddit_name="leafs", start_date="2023-08-01", end_date="2023-08-02")
