@@ -7,6 +7,7 @@ from tqdm import tqdm
 import requests
 import time
 import pendulum
+from datetime import datetime
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -181,26 +182,34 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     return df_comments
 
 
-def pull_reddit(subreddit_name: str, start_date: str) -> None:
+def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
     """
-    Pull all Reddit posts + comments for a subreddit starting from start_date
+    Pull all Reddit posts + comments for a subreddit in [start_date, end_date]
     :param subreddit_name: str
     :param start_date: str
+    :param end_date: str
     :return: pd.DataFrame
     """
-    # Most recent posts can be retrieved using Reddit's API
-    df_posts_latest = get_posts(subreddit_name, num_posts=1000)
-    end_date = pd.to_datetime(df_posts_latest['created_et']).dt.strftime('%Y-%m-%d').max()
-    utils.logger.info(f"Pulled {df_posts_latest.shape[0]} most recent posts from r/{subreddit_name} subreddit starting "
-                      f"from {end_date} to today.")
+    run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
+
+    if (datetime.strptime(run_date, '%Y-%m-%d') - datetime.strptime(end_date, '%Y-%m-%d')).days > 90:
+        utils.logger.info("End date has been over a quarter ago so we will only use historical archive")
+        df_posts_latest = pd.DataFrame()
+        end_date_historical = end_date
+    else:
+        # Most recent posts can be retrieved using Reddit's API
+        df_posts_latest = get_posts(subreddit_name, num_posts=1000)
+        end_date_historical = pd.to_datetime(df_posts_latest['created_et']).dt.strftime('%Y-%m-%d').max()
+        utils.logger.info(f"Pulled {df_posts_latest.shape[0]} most recent posts from r/{subreddit_name} subreddit "
+                          f"starting from {end_date_historical} to today.")
 
     # If we need to fill in missing historical posts
-    if start_date < end_date:
+    if start_date < end_date_historical:
         utils.logger.info(f"Need to backfill historical Reddit posts using Arctic Shift in range [{start_date}, "
-                          f"{end_date}]")
+                          f"{end_date_historical}]")
 
         timestamp_start = utils.convert_to_utc_timestamp(start_date)
-        timestamp_end = utils.convert_to_utc_timestamp(end_date)
+        timestamp_end = utils.convert_to_utc_timestamp(end_date_historical)
 
         df_posts_historical = []
         counter = 0
@@ -231,13 +240,16 @@ def pull_reddit(subreddit_name: str, start_date: str) -> None:
         utils.logger.info("All posts already recently covered")
         df_posts_all = df_posts_latest.copy()
 
-    run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
-    df_posts_all.to_excel(f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{run_date}.xlsx", index=False)
+    if df_posts_all.empty:
+        raise ValueError(f"No posts found in range [{start_date}, {end_date}] for r/{subreddit_name}")
+    df_posts_all.to_excel(f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{end_date}.xlsx", index=False)
 
     df_comments = get_comments(df_posts_all)
-    df_comments.to_excel(f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{run_date}.xlsx", index=False)
+    if df_comments.empty:
+        raise ValueError(f"No comments found in range [{start_date}, {end_date}] for r/{subreddit_name}")
+    df_comments.to_excel(f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{end_date}.xlsx", index=False)
 
 
 if __name__ == "__main__":
-    # start of post-COVID 2021-22 season: https://en.wikipedia.org/wiki/2021%E2%80%9322_NHL_season
-    pull_reddit(subreddit_name="leafs", start_date="2021-09-01")
+    # post-COVID seasons 2021-22, 2022-23, 2023-24
+    pull_reddit(subreddit_name="leafs", start_date="2021-09-01", end_date="2024-06-30")
