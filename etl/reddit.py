@@ -6,6 +6,7 @@ import pandas as pd
 from tqdm import tqdm
 import requests
 import time
+import pendulum
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -178,3 +179,57 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
         comment_level += 1
 
     return df_comments
+
+
+def pull_reddit(subreddit_name: str, start_date: str) -> None:
+    """
+    Pull all Reddit posts + comments for a subreddit starting from start_date
+    :param subreddit_name: str
+    :param start_date: str
+    :return: pd.DataFrame
+    """
+    # Most recent posts can be retrieved using Reddit's API
+    df_posts_latest = get_posts(subreddit_name, num_posts=1000)
+    end_date = pd.to_datetime(df_posts_latest['created_et']).dt.strftime('%Y-%m-%d').max()
+    utils.logger.info(f"Pulled {df_posts_latest.shape[0]} most recent posts from r/{subreddit_name} subreddit starting "
+                      f"from {end_date} to today.")
+
+    # If we need to fill in missing historical posts
+    if start_date < end_date:
+        utils.logger.info(f"Need to backfill historical Reddit posts using Arctic Shift in range [{start_date}, "
+                          f"{end_date}]")
+
+        timestamp_start = utils.convert_to_utc_timestamp(start_date)
+        timestamp_end = utils.convert_to_utc_timestamp(end_date)
+
+        df_posts_historical = []
+        counter = 0
+        with tqdm() as pbar:
+            while timestamp_start < timestamp_end:
+                if counter % 100 == 0:
+                    utils.logger.info(f"Iteration {counter}: Querying {subreddit_name} subreddit for posts after "
+                                      f"{timestamp_start}")
+
+                df_posts_q = get_posts_historical(subreddit_name, timestamp_start)
+                timestamp_start = df_posts_q['created_utc'].max()
+                df_posts_historical += [df_posts_q]
+
+                pbar.update(1)
+                time.sleep(1)
+                counter += 1
+
+        if len(df_posts_historical) > 0:
+            df_posts_historical = pd.concat(df_posts_historical, axis=0)
+        else:
+            df_posts_historical = pd.DataFrame()
+
+        df_posts_all = (pd.concat([df_posts_latest, df_posts_historical], axis=0)
+                        .sort_values('created_utc', ascending=False)
+                        .drop_duplicates(subset=['post_id'])
+                        )
+    else:
+        utils.logger.info("All posts already recently covered")
+        df_posts_all = df_posts_latest.copy()
+
+    run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
+    df_posts_all.to_excel(f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{run_date}.xlsx", index=False)
