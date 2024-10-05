@@ -155,7 +155,7 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
                              'parent_id': c.parent_id,
                              }]
 
-            time.sleep(1)  # avoid 429 too many requests
+        time.sleep(1)  # avoid 429 too many requests
 
     df_comments = pd.DataFrame(df_comments)
     df_comments.to_excel(f"{base_dir}data/reddit/temp.xlsx", index=False)
@@ -257,4 +257,4 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
 
 if __name__ == "__main__":
     # post-COVID seasons 2021-22, 2022-23, 2023-24
-    pull_reddit(subreddit_name="leafs", start_date="2023-08-01", end_date="2023-08-02")
+    pull_reddit(subreddit_name="leafs", start_date="2023-07-01", end_date="2024-06-30")
