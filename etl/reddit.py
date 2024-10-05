@@ -233,3 +233,11 @@ def pull_reddit(subreddit_name: str, start_date: str) -> None:
 
     run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
     df_posts_all.to_excel(f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{run_date}.xlsx", index=False)
+
+    df_comments = get_comments(df_posts_all)
+    df_comments.to_excel(f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{run_date}.xlsx", index=False)
+
+
+if __name__ == "__main__":
+    # start of post-COVID 2021-22 season: https://en.wikipedia.org/wiki/2021%E2%80%9322_NHL_season
+    pull_reddit(subreddit_name="leafs", start_date="2021-09-01")
