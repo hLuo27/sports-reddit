@@ -129,8 +129,8 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     :return: pd.DataFrame
     """
     utils.logger.info(f"Querying all comments for {df_posts.shape[0]} posts")
-    df_comments = []
 
+    df_comments = []
     for post_id in tqdm(df_posts['post_id'].unique()):
         p = reddit.submission(post_id)
         p.comment_sort = "top"  # https://www.reddit.com/dev/api#POST_api_set_suggested_sort
@@ -252,4 +252,4 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
 
 if __name__ == "__main__":
     # post-COVID seasons 2021-22, 2022-23, 2023-24
-    pull_reddit(subreddit_name="leafs", start_date="2021-09-01", end_date="2024-06-30")
+    pull_reddit(subreddit_name="leafs", start_date="2023-07-01", end_date="2024-06-30")
