@@ -102,6 +102,7 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
                        'is_self': 'selfpost',
                        'is_original_content': 'original_content',
                        'link_flair_text': 'flair',
+                       'selftext': 'text',
                        }
 
         missing_cols = set(post_cols_arcticshift) - set(df_posts.columns)
