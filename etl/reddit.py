@@ -118,3 +118,62 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
         return df_posts
     else:
         raise Exception(f"Got API error code {r.status_code}: {r.reason}")
+
+
+def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
+    """
+    Get all comments for requested posts
+    :param df_posts: pd.DataFrame
+    :return: pd.DataFrame
+    """
+    df_comments = []
+
+    for post_id in tqdm(df_posts['post_id'].unique()):
+        p = reddit.submission(post_id)
+        p.comment_sort = "top"  # https://www.reddit.com/dev/api#POST_api_set_suggested_sort
+        p.comments.replace_more(limit=None)  # needed to ensure .list() is a list of just comments
+        for c in p.comments.list():
+            try:
+                if c.author is None:
+                    raise AttributeError("Author deleted their account")
+                comment_author = c.author.name  # if they were banned, they won't have a value for 'name'
+            except AttributeError:
+                comment_author = np.nan
+
+            # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/comment.html#praw.models.Comment
+            df_comments += [{'post_id': post_id,
+                             'comment_id': c.id,
+                             'author': comment_author,
+                             'created_utc': c.created_utc,  # in Unix Time
+                             'text': c.body,
+                             'is_op': c.is_submitter,
+                             'score': c.score,
+                             'permalink': c.permalink,
+                             'parent_id': c.parent_id,
+                             }]
+
+            time.sleep(1)  # avoid 429 too many requests
+
+    df_comments = pd.DataFrame(df_comments)
+    if len(df_comments) == 0:
+        raise ValueError("No comments found in any posts")
+
+    df_comments['parent_id'] = df_comments['parent_id'].str.split("_").str.get(-1)
+
+    df_comments['comment_level'] = np.nan
+    df_comments.loc[df_comments['post_id'] == df_comments['parent_id'], 'comment_level'] = 1
+    num_unassigned_comments = df_comments['comment_level'].isna().sum()
+    utils.logger.info(
+        f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning comment_level=1")
+
+    comment_level = 2
+    while num_unassigned_comments > 0:
+        # parent posts for this comment level
+        parent_ids = df_comments.loc[df_comments['comment_level'] == comment_level - 1, 'comment_id']
+        df_comments.loc[df_comments['parent_id'].isin(parent_ids), 'comment_level'] = comment_level
+        num_unassigned_comments = df_comments['comment_level'].isna().sum()
+        utils.logger.info(
+            f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning comment_level={comment_level}")
+        comment_level += 1
+
+    return df_comments
