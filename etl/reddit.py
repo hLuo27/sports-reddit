@@ -163,8 +163,8 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     df_comments['comment_level'] = np.nan
     df_comments.loc[df_comments['post_id'] == df_comments['parent_id'], 'comment_level'] = 1
     num_unassigned_comments = df_comments['comment_level'].isna().sum()
-    utils.logger.info(
-        f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning comment_level=1")
+    utils.logger.info(f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning "
+                      f"comment_level=1")
 
     comment_level = 2
     while num_unassigned_comments > 0:
@@ -172,8 +172,8 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
         parent_ids = df_comments.loc[df_comments['comment_level'] == comment_level - 1, 'comment_id']
         df_comments.loc[df_comments['parent_id'].isin(parent_ids), 'comment_level'] = comment_level
         num_unassigned_comments = df_comments['comment_level'].isna().sum()
-        utils.logger.info(
-            f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning comment_level={comment_level}")
+        utils.logger.info(f"{num_unassigned_comments}/{df_comments.shape[0]} unassigned comments after assigning "
+                          f"comment_level={comment_level}")
         comment_level += 1
 
     return df_comments
