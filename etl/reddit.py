@@ -121,7 +121,8 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
     df_posts = utils.safe_execute(query_arctic_shift, log_id=f'SUBREDDIT {subreddit_name} @ {timestamp_utc}',
                                   max_retries=5, sleep_time=60, subreddit_name=subreddit_name,
                                   timestamp_utc=timestamp_utc)
-    if not df_posts:
+
+    if isinstance(df_posts, pd.DataFrame):
         post_cols_arcticshift = ['title', 'id', 'author', 'created_utc', 'is_self', 'is_original_content', 'score',
                                  'upvote_ratio',
                                  'link_flair_text', 'selftext', 'permalink', 'url']
@@ -289,5 +290,5 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
 
 
 if __name__ == "__main__":
-    # post-COVID seasons 2021-22, 2022-23, 2023-24
-    pull_reddit(subreddit_name="leafs", start_date="2023-07-01", end_date="2024-06-30")
+    # post-COVID season 2023-24 is [2023-07-01, 2024-06-30]
+    pull_reddit(subreddit_name="Habs", start_date="2023-07-01", end_date="2023-07-31")
