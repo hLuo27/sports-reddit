@@ -158,7 +158,6 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
         time.sleep(1)  # avoid 429 too many requests
 
     df_comments = pd.DataFrame(df_comments)
-    df_comments.to_excel(f"{base_dir}data/reddit/temp.xlsx", index=False)
     if len(df_comments) == 0:
         raise ValueError("No comments found in any posts")
 
