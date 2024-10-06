@@ -92,6 +92,25 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     return df_posts
 
 
+def query_arctic_shift(subreddit_name: str, timestamp_utc: int) -> pd.DataFrame:
+    """
+    Wrapper around querying arctic shift as input into safe execution
+    :param subreddit_name: str
+    :param timestamp_utc: int
+    :return: pd.DataFrame
+    """
+    # limit for # requests must be in [1, 100]. Search for all posts AFTER timestamp_utc
+    query_url = f"https://arctic-shift.photon-reddit.com/api/posts/search?sort=asc&after={timestamp_utc}&subreddit={subreddit_name}&limit=100"
+
+    r = requests.get(query_url, headers={'User-Agent': cfg.USER_AGENT})
+    if r.status_code == 200 and 'data' in r.json().keys():
+        return pd.DataFrame(r.json()['data'])
+    elif r.status_code == 200:
+        raise ValueError(f"Invalid JSON returned without 'data' key: {r.json()}")
+    else:
+        raise Exception(f"Got API error code {r.status_code}: {r.reason}")
+
+
 def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFrame:
     """
     Use Arctic Shift API to get historical posts from subreddit_name
@@ -99,13 +118,10 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
     :param timestamp_utc: str
     :return: pd.DataFrame
     """
-    # limit for # requests must be in [1, 100]. Search for all posts AFTER timestamp_utc
-    query_url = f"https://arctic-shift.photon-reddit.com/api/posts/search?sort=asc&after={timestamp_utc}&subreddit={subreddit_name}&limit=100"
-
-    r = requests.get(query_url, headers={'User-Agent': cfg.USER_AGENT})
-    if r.status_code == 200:
-        df_posts = pd.DataFrame(r.json()['data'])
-
+    df_posts = utils.safe_execute(query_arctic_shift, log_id=f'SUBREDDIT {subreddit_name} @ {timestamp_utc}',
+                                  max_retries=5, sleep_time=60, subreddit_name=subreddit_name,
+                                  timestamp_utc=timestamp_utc)
+    if not df_posts:
         post_cols_arcticshift = ['title', 'id', 'author', 'created_utc', 'is_self', 'is_original_content', 'score',
                                  'upvote_ratio',
                                  'link_flair_text', 'selftext', 'permalink', 'url']
@@ -130,7 +146,7 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
         df_posts = utils.move_cols(df_posts, 'created_utc', ['created_et'])
         return df_posts
     else:
-        raise Exception(f"Got API error code {r.status_code}: {r.reason}")
+        utils.logger.error(f"Max retires exceeded so skipping all future posts in {subreddit_name} subreddit")
 
 
 def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
