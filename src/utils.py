@@ -1,8 +1,9 @@
 import logging
-from typing import List
+from typing import List, Callable, Any
 import pandas as pd
 import pytz
 from datetime import datetime, timezone
+import time
 
 logging.basicConfig(format="%(asctime)s [%(filename)s:%(lineno)d] [%(levelname)s] %(message)s",
                     handlers=[logging.StreamHandler()])
@@ -69,3 +70,27 @@ def convert_to_utc_timestamp(date_str: str) -> int:
     # convert to UTC and replace int
     utc_dt = et_dt.astimezone(timezone.utc)
     return int(utc_dt.timestamp())
+
+
+def safe_execute(func: Callable[..., Any], log_id: str, max_retries: int, sleep_time: int, **kwargs: Any) -> Any:
+    """
+    Tries to execute a given function func(**kwargs) up to max_retries attempts, pausing sleep_time between each
+    attempt and displaying logger messages using log_id
+    :param func: The function to be executed.
+    :param log_id: A string identifier for logging.
+    :param max_retries: Number of retries before giving up.
+    :param sleep_time: Time to sleep between retries.
+    :param kwargs: Keyword arguments to pass to `func`.
+    :return: The result of `func` if successful, or None if all retries fail.
+    """
+    for i in range(max_retries):
+        try:
+            return func(**kwargs)
+        except Exception as e:
+            if i < (max_retries - 1):
+                logger.warning(f"{log_id} ATTEMPT {i + 1}/{max_retries}: Got error {e}, pausing for {sleep_time} "
+                               f"seconds before re-attempting")
+                time.sleep(sleep_time)
+            else:
+                logger.warning(f"{log_id} - WARNING: Max retries exceeded with error {e} so skipping post")
+                return None
