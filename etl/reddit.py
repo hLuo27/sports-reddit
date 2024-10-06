@@ -26,6 +26,31 @@ reddit = praw.Reddit(
 utils.logger.info(f"Successfully connected to Reddit in read-only mode={reddit.read_only}")
 
 
+def parse_post_submission(submission: praw.models.reddit.submission.Submission) -> dict:
+    try:
+        if submission.author is None:
+            raise AttributeError("Author deleted their account")
+        post_author = submission.author.name  # if they were banned, they won't have a value for 'name'
+    except AttributeError:
+        post_author = np.nan
+
+    # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
+    return {'title': submission.title,
+            'post_id': submission.id,
+            'author': post_author,
+            'created_utc': submission.created_utc,  # in Unix Time
+            'selfpost': submission.is_self,  # self-post is text the user wrote - other option is a link post
+            'original_content': submission.is_original_content,
+            # has submission been set as original content?
+            'score': submission.score,  # number of upvotes
+            'upvote_ratio': submission.upvote_ratio,  # % of upvotes from all votes on the post
+            'flair': submission.link_flair_text,  # topic classification
+            'text': submission.selftext,
+            'permalink': submission.permalink,  # permanent location on reddit
+            'url': submission.url,  # may be a link to a non-reddit URL
+            }
+
+
 def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     """
     Get posts in a specific subreddit
@@ -39,32 +64,18 @@ def get_posts(subreddit_name: str, num_posts: int) -> pd.DataFrame:
     subreddit = reddit.subreddit(subreddit_name)
     utils.logger.info(f"Querying latest posts in subreddit at {subreddit.url}")
 
+    post_counter = 1  # for display purposes in log if we encounter an error
     df_posts = []
-    for submission in tqdm(subreddit.new(limit=num_posts), total=num_posts):
-        try:
-            if submission.author is None:
-                raise AttributeError("Author deleted their account")
-            post_author = submission.author.name  # if they were banned, they won't have a value for 'name'
-        except AttributeError:
-            post_author = np.nan
-
-        # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
-        df_posts += [{'title': submission.title,
-                      'post_id': submission.id,
-                      'author': post_author,
-                      'created_utc': submission.created_utc,  # in Unix Time
-                      'selfpost': submission.is_self,  # self-post is text the user wrote - other option is a link post
-                      'original_content': submission.is_original_content,
-                      # has submission been set as original content?
-                      'score': submission.score,  # number of upvotes
-                      'upvote_ratio': submission.upvote_ratio,  # % of upvotes from all votes on the post
-                      'flair': submission.link_flair_text,  # topic classification
-                      'text': submission.selftext,
-                      'permalink': submission.permalink,  # permanent location on reddit
-                      'url': submission.url,  # may be a link to a non-reddit URL
-                      }]
+    for p in tqdm(subreddit.new(limit=num_posts), total=num_posts):
+        p_parsed = utils.safe_execute(parse_post_submission, log_id=f'POST {post_counter}', max_retries=5,
+                                      sleep_time=60, submission=p)
+        if p_parsed is None:
+            utils.logger.warning(f"Max retries exceeded so skipping post {post_counter}")
+        else:
+            df_posts += [p_parsed]
 
         time.sleep(1)  # avoid 429 too many requests
+        post_counter += 1
 
     df_posts = pd.DataFrame(df_posts)
     if len(df_posts) == 0:
@@ -140,7 +151,7 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
             utils.safe_execute(lambda: p.comments.replace_more(limit=None), log_id=f'POST {post_id}', max_retries=5,
                                sleep_time=60)
         except utils.MaxRetriesExceededError as e:
-            utils.logger.warning("Max retries exceeded with error {e} so skipping post")
+            utils.logger.warning(f"Max retries exceeded with error {e} so skipping post")
 
         for c in p.comments.list():
             try:
