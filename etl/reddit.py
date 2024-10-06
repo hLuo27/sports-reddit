@@ -134,7 +134,14 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     for post_id in tqdm(df_posts['post_id'].unique()):
         p = reddit.submission(post_id)
         p.comment_sort = "top"  # https://www.reddit.com/dev/api#POST_api_set_suggested_sort
-        p.comments.replace_more(limit=None)  # needed to ensure .list() is a list of just comments
+
+        # needed to ensure .list() is a list of just comments. This requires multiple API calls
+        try:
+            utils.safe_execute(lambda: p.comments.replace_more(limit=None), log_id=f'POST {post_id}', max_retries=5,
+                               sleep_time=60)
+        except utils.MaxRetriesExceededError as e:
+            utils.logger.warning("Max retries exceeded with error {e} so skipping post")
+
         for c in p.comments.list():
             try:
                 if c.author is None:
