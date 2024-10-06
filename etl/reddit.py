@@ -291,4 +291,4 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
 
 if __name__ == "__main__":
     # post-COVID season 2023-24 is [2023-07-01, 2024-06-30]
-    pull_reddit(subreddit_name="Habs", start_date="2023-07-01", end_date="2023-07-31")
+    pull_reddit(subreddit_name="leafs", start_date="2023-07-01", end_date="2024-06-30")
