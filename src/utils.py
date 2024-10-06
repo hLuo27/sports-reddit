@@ -11,6 +11,11 @@ logger = logging.getLogger()
 logger.setLevel(logging.INFO)
 
 
+class MaxRetriesExceededError(Exception):
+    def __init__(self, message: str):
+        super().__init__(message)
+
+
 def move_cols(df: pd.DataFrame, preceding_col: str, cols_to_move: List[str]) -> pd.DataFrame:
     """
     Helper function to move cols_to_move to the right of df[preceding_col]
@@ -92,5 +97,4 @@ def safe_execute(func: Callable[..., Any], log_id: str, max_retries: int, sleep_
                                f"seconds before re-attempting")
                 time.sleep(sleep_time)
             else:
-                logger.warning(f"{log_id} - WARNING: Max retries exceeded with error {e} so skipping post")
-                return None
+                raise MaxRetriesExceededError(f"{log_id}: Max retries exceeded with error {e}")
