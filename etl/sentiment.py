@@ -77,6 +77,7 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100
     else:
         raise ValueError(f"Expected LLM model in {all_model_types} - got '{model_type}' instead")
 
+    utils.logger.info(f"Loading LLM model {model_name}")
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
         torch_dtype="auto",
@@ -156,6 +157,15 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
                                           'subjectivity': f'textblob_{col}_subjectivity',
                                           }, axis=1),
                                   ], axis=1)
+
+        utils.logger.info(f"Deriving LLM scores for column '{col}'")
+        df_sentiment.loc[col_notnull, 'prompt'] = ("Fan Comment: ```"
+                                                   + df_sentiment.loc[col_notnull, col]
+                                                   + "``` Rate this fan's sentiment on a scale of 1 (very negative) to 10 (very positive). Return only the score without explanation."
+                                                   )
+        for model_type in all_model_types:
+            df_sentiment.loc[col_notnull, f'llm_{model_type}_prompt_sentiment'] \
+                = llm_sentiment(model_type, df_sentiment.loc[col_notnull, 'prompt'])
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
