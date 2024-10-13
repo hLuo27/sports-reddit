@@ -119,7 +119,7 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100
         )
         generated_ids_batch = generated_ids_batch[:, model_inputs_batch.input_ids.shape[1]:]
         response_batch = tokenizer.batch_decode(generated_ids_batch, skip_special_tokens=True)
-        all_responses += [response_batch]
+        all_responses += response_batch  # already of type list
 
         gc.collect()  # clear cached responses each batch
 
