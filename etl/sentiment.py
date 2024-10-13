@@ -96,6 +96,9 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100
     for batch_num in tqdm(range(num_batches)):
         prompts_batch = all_prompts[(batch_num * batch_size):((batch_num + 1) * batch_size)]
 
+        if len(prompts_batch) == 0:
+            continue
+
         message_batch = [
             [{"role": "system",
               "content": "You are a knowledgable reporter of the Toronto Maple Leafs. Your job is to evaluate fan sentiment."},
@@ -119,6 +122,8 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100
         all_responses += [response_batch]
 
         gc.collect()  # clear cached responses each batch
+
+    # TODO: PROCESS THESE SO ONLY NUMERIC
 
     return all_responses
 
