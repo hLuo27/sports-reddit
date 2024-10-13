@@ -2,11 +2,14 @@ import os
 import sys
 import pandas as pd
 from tqdm import tqdm
-from typing import Dict
+from typing import Dict, List
 import numpy as np
 from nltk.sentiment.vader import SentimentIntensityAnalyzer
 from nltk.tokenize import sent_tokenize
 from textblob import TextBlob
+import torch
+from transformers import AutoModelForCausalLM, AutoTokenizer
+import gc
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -21,6 +24,7 @@ sys.path.insert(1, base_dir)
 import src.utils as utils
 
 all_sentiment_modes = ['posts', 'comments']
+all_model_types = ['qwen', 'llama']
 nltk_sent_analyer = SentimentIntensityAnalyzer()
 
 
@@ -54,6 +58,68 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     """
     p = TextBlob(p)
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
+
+
+def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100) -> List[str]:
+    """
+    Query LLM for all prompts using specified LLM model_type
+    :param model_type: str
+    :param all_prompts: List[str]
+    :param batch_size: int
+    :return: List[str]
+    """
+    assert torch.cuda.is_available(), "Not on GPU"
+
+    if model_type == 'qwen':
+        model_name = "Qwen/Qwen2.5-1.5B-Instruct"
+    elif model_type == 'llama':
+        model_name = "meta-llama/Llama-3.2-1B-Instruct"
+    else:
+        raise ValueError(f"Expected LLM model in {all_model_types} - got '{model_type}' instead")
+
+    model = AutoModelForCausalLM.from_pretrained(
+        model_name,
+        torch_dtype="auto",
+        device_map="cuda"
+    )
+
+    # Add "End of String" tokens to the right to pad
+    tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="right")
+    tokenizer.pad_token = tokenizer.eos_token
+
+    num_batches = len(all_prompts) // batch_size + 1
+    utils.logger.info(f"Found {len(all_prompts)} prompts - now querying {model_name} in {num_batches} batches of size "
+                      f"{batch_size}")
+
+    all_responses = []
+    for batch_num in tqdm(range(num_batches)):
+        prompts_batch = all_prompts[(batch_num * batch_size):((batch_num + 1) * batch_size)]
+
+        message_batch = [
+            [{"role": "system",
+              "content": "You are a knowledgable reporter of the Toronto Maple Leafs. Your job is to evaluate fan sentiment."},
+             {"role": "user", "content": prompt}] for prompt in prompts_batch
+        ]
+
+        text_batch = tokenizer.apply_chat_template(
+            message_batch,
+            tokenize=False,
+            add_generation_prompt=True,
+        )
+        model_inputs_batch = tokenizer(text_batch, return_tensors="pt", padding=True).to(model.device)
+
+        generated_ids_batch = model.generate(
+            **model_inputs_batch,
+            max_new_tokens=16,
+            temperature=1e-10,
+        )
+        generated_ids_batch = generated_ids_batch[:, model_inputs_batch.input_ids.shape[1]:]
+        response_batch = tokenizer.batch_decode(generated_ids_batch, skip_special_tokens=True)
+        all_responses += [response_batch]
+
+        gc.collect()  # clear cached responses each batch
+
+    return all_responses
 
 
 def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
