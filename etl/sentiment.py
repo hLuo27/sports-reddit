@@ -60,7 +60,7 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
 
 
-def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100) -> List[str]:
+def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> List[str]:
     """
     Query LLM for all prompts using specified LLM model_type
     :param model_type: str
@@ -87,6 +87,7 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int = 100
     # Add "End of String" tokens to the right to pad
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="right")
     tokenizer.pad_token = tokenizer.eos_token
+    tokenizer.pad_token_id = tokenizer.eos_token_id
 
     num_batches = len(all_prompts) // batch_size + 1
     utils.logger.info(f"Found {len(all_prompts)} prompts - now querying {model_name} in {num_batches} batches of size "
@@ -164,13 +165,20 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
                                   ], axis=1)
 
         utils.logger.info(f"Deriving LLM scores for column '{col}'")
+        # For posts, 75th percentile of title length is 90, 75th percentile of text length is 707
+        if col == 'text':
+            batch_size = 10
+            max_length = 1000
+        else:
+            batch_size = 100
+            max_length = 100
         df_sentiment.loc[col_notnull, 'prompt'] = ("Fan Comment: ```"
-                                                   + df_sentiment.loc[col_notnull, col]
+                                                   + df_sentiment.loc[col_notnull, col].str.strip().str[:max_length]
                                                    + "``` Rate this fan's sentiment on a scale of 1 (very negative) to 10 (very positive). Return only the score without explanation."
                                                    )
         for model_type in all_model_types:
             df_sentiment.loc[col_notnull, f'llm_{model_type}_prompt_sentiment'] \
-                = llm_sentiment(model_type, df_sentiment.loc[col_notnull, 'prompt'])
+                = llm_sentiment(model_type, df_sentiment.loc[col_notnull, 'prompt'], batch_size)
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
