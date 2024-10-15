@@ -125,7 +125,6 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
         gc.collect()  # clear cached responses each batch
 
     # TODO: PROCESS THESE SO ONLY NUMERIC
-    # TODO: CHANGE SCALE TO 0-10
     # TODO: TRY/EXCEPT SO IF A BATCH FAILS, WE RE-DO THE BATCH ONE BY ONE
     # TODO: FIX THIS FOR LLAMA: Setting `pad_token_id` to `eos_token_id`:None for open-end generation.
 
@@ -178,7 +177,7 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
         df_sentiment.loc[col_notnull, f'llm_{col}_prompt'] = (
                 "Fan Comment: ```"
                 + df_sentiment.loc[col_notnull, col].str.strip().str[:max_length]
-                + "``` Rate this fan's sentiment on a scale of 1 (very negative) to 10 (very positive). Return only the score without explanation."
+                + "``` Rate this fan's sentiment on a scale of 0 (very negative) to 10 (very positive). Return only the score without explanation."
         )
         for model_type in all_model_types:
             df_sentiment.loc[col_notnull, f'llm_{model_type}_{col}_sentiment'] \
