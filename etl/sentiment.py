@@ -8,6 +8,7 @@ from nltk.sentiment.vader import SentimentIntensityAnalyzer
 from nltk.tokenize import sent_tokenize
 from textblob import TextBlob
 import torch
+import transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import gc
 
@@ -60,6 +61,43 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
 
 
+def batch_query_llm(prompts_batch: List[str], model: [transformers.models.qwen2.modeling_qwen2.Qwen2ForCausalLM,
+                                                      transformers.models.llama.modeling_llama.LlamaForCausalLM,
+                                                      ],
+                    tokenizer: [transformers.models.qwen2.tokenization_qwen2_fast.Qwen2TokenizerFast,
+                                transformers.tokenization_utils_fast.PreTrainedTokenizerFast,
+                                ],
+                    ):
+    """
+    Query LLM using specified model, tokenizer, and prompts
+    :param prompts_batch: List[str]
+    :param model: transformers model
+    :param tokenizer: transformers tokenizer
+    :return: List[str]
+    """
+    message_batch = [
+        [{"role": "system",
+          "content": "You are a knowledgable reporter of the Toronto Maple Leafs. Your job is to evaluate fan sentiment."},
+         {"role": "user", "content": prompt}] for prompt in prompts_batch
+    ]
+
+    text_batch = tokenizer.apply_chat_template(
+        message_batch,
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+    model_inputs_batch = tokenizer(text_batch, return_tensors="pt", padding=True).to(model.device)
+
+    generated_ids_batch = model.generate(
+        **model_inputs_batch,
+        max_new_tokens=16,
+        temperature=1e-10,
+    )
+    generated_ids_batch = generated_ids_batch[:, model_inputs_batch.input_ids.shape[1]:]
+    response_batch = tokenizer.batch_decode(generated_ids_batch, skip_special_tokens=True)
+    return response_batch
+
+
 def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> List[str]:
     """
     Query LLM for all prompts using specified LLM model_type
@@ -100,32 +138,19 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
         if len(prompts_batch) == 0:
             continue
 
-        message_batch = [
-            [{"role": "system",
-              "content": "You are a knowledgable reporter of the Toronto Maple Leafs. Your job is to evaluate fan sentiment."},
-             {"role": "user", "content": prompt}] for prompt in prompts_batch
-        ]
+        try:
+            response_batch = batch_query_llm(prompts_batch, model, tokenizer)
+            all_responses += response_batch  # already of type list
+        except RuntimeError as e:
+            utils.logger.warning(f"Got Error {e} in batch {batch_num} - now processing one at a time for this batch...")
+            for p in prompts_batch:
+                all_responses = batch_query_llm([p], model, tokenizer)
 
-        text_batch = tokenizer.apply_chat_template(
-            message_batch,
-            tokenize=False,
-            add_generation_prompt=True,
-        )
-        model_inputs_batch = tokenizer(text_batch, return_tensors="pt", padding=True).to(model.device)
-
-        generated_ids_batch = model.generate(
-            **model_inputs_batch,
-            max_new_tokens=16,
-            temperature=1e-10,
-        )
-        generated_ids_batch = generated_ids_batch[:, model_inputs_batch.input_ids.shape[1]:]
-        response_batch = tokenizer.batch_decode(generated_ids_batch, skip_special_tokens=True)
-        all_responses += response_batch  # already of type list
-
-        gc.collect()  # clear cached responses each batch
+        # clear cached responses each batch
+        gc.collect()
+        torch.cuda.empty_cache()
 
     # TODO: PROCESS THESE SO ONLY NUMERIC
-    # TODO: TRY/EXCEPT SO IF A BATCH FAILS, WE RE-DO THE BATCH ONE BY ONE
     # TODO: FIX THIS FOR LLAMA: Setting `pad_token_id` to `eos_token_id`:None for open-end generation.
 
     return all_responses
