@@ -175,14 +175,14 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
         else:
             batch_size = 50
             max_length = 100
-        df_sentiment.loc[col_notnull, 'prompt'] = ("Fan Comment: ```"
-                                                   + df_sentiment.loc[col_notnull, col].str.strip().str[:max_length]
-                                                   + "``` Rate this fan's sentiment on a scale of 1 (very negative) to 10 (very positive). Return only the score without explanation."
-                                                   )
+        df_sentiment.loc[col_notnull, f'llm_{col}_prompt'] = (
+                "Fan Comment: ```"
+                + df_sentiment.loc[col_notnull, col].str.strip().str[:max_length]
+                + "``` Rate this fan's sentiment on a scale of 1 (very negative) to 10 (very positive). Return only the score without explanation."
+        )
         for model_type in all_model_types:
-            # TODO: ADD COL TYPE
-            df_sentiment.loc[col_notnull, f'llm_{model_type}_prompt_sentiment'] \
-                = llm_sentiment(model_type, df_sentiment.loc[col_notnull, 'prompt'], batch_size)
+            df_sentiment.loc[col_notnull, f'llm_{model_type}_{col}_sentiment'] \
+                = llm_sentiment(model_type, df_sentiment.loc[col_notnull, f'llm_{col}_prompt'], batch_size)
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
