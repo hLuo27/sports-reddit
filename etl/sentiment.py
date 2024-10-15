@@ -11,6 +11,7 @@ import torch
 import transformers
 from transformers import AutoModelForCausalLM, AutoTokenizer
 import gc
+import re
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -67,13 +68,13 @@ def batch_query_llm(prompts_batch: List[str], model: [transformers.models.qwen2.
                     tokenizer: [transformers.models.qwen2.tokenization_qwen2_fast.Qwen2TokenizerFast,
                                 transformers.tokenization_utils_fast.PreTrainedTokenizerFast,
                                 ],
-                    ):
+                    ) -> List[float]:
     """
     Query LLM using specified model, tokenizer, and prompts
     :param prompts_batch: List[str]
     :param model: transformers model
     :param tokenizer: transformers tokenizer
-    :return: List[str]
+    :return: List[float]
     """
     message_batch = [
         [{"role": "system",
@@ -95,7 +96,21 @@ def batch_query_llm(prompts_batch: List[str], model: [transformers.models.qwen2.
     )
     generated_ids_batch = generated_ids_batch[:, model_inputs_batch.input_ids.shape[1]:]
     response_batch = tokenizer.batch_decode(generated_ids_batch, skip_special_tokens=True)
-    return response_batch
+
+    return [llm_process(t) for t in response_batch]
+
+
+def llm_process(t: str) -> [float, int]:
+    """
+    Find first integer in range [0, 10] from t
+    :param t: str
+    :return: float
+    """
+    match = re.search(r'\b([0-9]|10)\b', t)
+    if match:
+        return int(match.group(0))
+    else:
+        return np.nan
 
 
 def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> List[str]:
@@ -122,11 +137,10 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
         device_map="cuda"
     )
 
-    # Add "End of String" tokens to the right to pad
-    tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="right")
+    # https://huggingface.co/docs/transformers/llm_tutorial#wrong-padding-side
+    tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="left")
     tokenizer.pad_token = tokenizer.eos_token
-    tokenizer.pad_token_id = tokenizer.eos_token_id
-    model.generation_config.pad_token_id = tokenizer.pad_token_id  # Avoid warning: https://stackoverflow.com/questions/69609401/suppress-huggingface-logging-warning-setting-pad-token-id-to-eos-token-id
+    model.generation_config.pad_token_id = tokenizer.pad_token_id
 
     num_batches = len(all_prompts) // batch_size + 1
     utils.logger.info(f"Found {len(all_prompts)} prompts - now querying {model_name} in {num_batches} batches of size "
@@ -150,9 +164,6 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
         # clear cached responses each batch
         gc.collect()
         torch.cuda.empty_cache()
-
-    # TODO: PROCESS THESE SO ONLY NUMERIC
-    # TODO: FIX THIS FOR LLAMA: Setting `pad_token_id` to `eos_token_id`:None for open-end generation.
 
     return all_responses
 
