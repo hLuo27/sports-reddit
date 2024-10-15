@@ -126,6 +126,7 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
     tokenizer = AutoTokenizer.from_pretrained(model_name, padding_side="right")
     tokenizer.pad_token = tokenizer.eos_token
     tokenizer.pad_token_id = tokenizer.eos_token_id
+    model.generation_config.pad_token_id = tokenizer.pad_token_id  # Avoid warning: https://stackoverflow.com/questions/69609401/suppress-huggingface-logging-warning-setting-pad-token-id-to-eos-token-id
 
     num_batches = len(all_prompts) // batch_size + 1
     utils.logger.info(f"Found {len(all_prompts)} prompts - now querying {model_name} in {num_batches} batches of size "
