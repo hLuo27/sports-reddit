@@ -214,7 +214,7 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
         df_sentiment.loc[col_notnull, f'llm_{col}_prompt'] = (
                 "Fan Comment: ```"
                 + df_sentiment.loc[col_notnull, col].str.strip().str[:max_length]
-                + "``` Rate this fan's sentiment on a scale of 0 (very negative) to 10 (very positive). Return only the score without explanation."
+                + "``` Rate this fan's sentiment on a scale of 0 (very negative) to 10 (very positive). 5 is neutral. Return only the score without explanation."
         )
         for model_type in all_model_types:
             df_sentiment.loc[col_notnull, f'llm_{model_type}_{col}_sentiment'] \
@@ -227,4 +227,5 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
 
 if __name__ == "__main__":
-    calculate_sentiment("leafs", sentiment_mode="posts")
+    for m in ['posts', 'comments']:
+        calculate_sentiment("leafs", sentiment_mode=m)
