@@ -1,14 +1,7 @@
 import os
 import sys
 import pandas as pd
-from tqdm import tqdm
-from typing import Dict, List
 import numpy as np
-import torch
-import transformers
-from transformers import AutoModelForCausalLM, AutoTokenizer
-import gc
-import re
 import polars as pl
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
@@ -100,7 +93,11 @@ def classify_spam_llm(df_posts: pd.DataFrame) -> pd.DataFrame:
     return df_posts
 
 
-def classify_spam():
+def classify_spam() -> None:
+    """
+    Wrapper function around deriving keyword, LLM, and hybrid spam classification
+    :return: None
+    """
     df_posts = load_posts(f'{base_dir}data/derived/leafs_posts_sentiment_2023-07-01_2024-06-30 v02.xlsx',
                           f'{base_dir}data/derived/leafs_comments_sentiment_2023-07-01_2024-06-30 v02.xlsx')
     df_posts = classify_spam_keyword(df_posts)
