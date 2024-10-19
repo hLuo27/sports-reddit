@@ -26,7 +26,6 @@ sys.path.insert(1, base_dir)
 import src.utils as utils
 
 all_sentiment_modes = ['posts', 'comments']
-all_model_types = ['qwen', 'llama']
 nltk_sent_analyer = SentimentIntensityAnalyzer()
 
 
@@ -128,7 +127,7 @@ def llm_sentiment(model_type: str, all_prompts: List[str], batch_size: int) -> L
     elif model_type == 'llama':
         model_name = "meta-llama/Llama-3.2-1B-Instruct"
     else:
-        raise ValueError(f"Expected LLM model in {all_model_types} - got '{model_type}' instead")
+        raise ValueError(f"Unexpected LLM model type: '{model_type}'")
 
     utils.logger.info(f"Loading LLM model {model_name}")
     model = AutoModelForCausalLM.from_pretrained(
@@ -181,8 +180,10 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
     if sentiment_mode == 'posts':
         sentiment_cols = ['title', 'text']
+        all_model_types = ['qwen', 'llama']
     elif sentiment_mode == 'comments':
         sentiment_cols = ['text']
+        all_model_types = ['llama']
     else:
         raise ValueError(f"Expected sentiment mode in {all_sentiment_modes} - got {sentiment_mode} instead")
 
@@ -206,10 +207,10 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
         utils.logger.info(f"Deriving LLM scores for column '{col}'")
         # For posts, 75th percentile of title length is 90, 75th percentile of text length is 707
         if col == 'text':
-            batch_size = 5
+            batch_size = 10
             max_length = 1000
         else:
-            batch_size = 50
+            batch_size = 100
             max_length = 100
         df_sentiment.loc[col_notnull, f'llm_{col}_prompt'] = (
                 "Fan Comment: ```"
@@ -227,5 +228,5 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
 
 if __name__ == "__main__":
-    for m in ['posts', 'comments']:
+    for m in ['comments']:
         calculate_sentiment("leafs", sentiment_mode=m)
