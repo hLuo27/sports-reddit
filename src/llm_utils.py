@@ -113,11 +113,13 @@ def query_llm_all(model_type: str, system_prompt: str, all_prompts: List[str], b
 
         try:
             response_batch = batch_query_llm(prompts_batch, system_prompt, model, tokenizer)
-            all_responses += response_batch  # already of type list
         except RuntimeError as e:
             utils.logger.warning(f"Got Error {e} in batch {batch_num} - now processing one at a time for this batch...")
+            response_batch = []
             for p in prompts_batch:
-                all_responses = batch_query_llm([p], system_prompt, model, tokenizer)
+                response_batch += batch_query_llm([p], system_prompt, model, tokenizer)
+
+        all_responses += response_batch  # already of type list
 
         # clear cached responses each batch
         gc.collect()
