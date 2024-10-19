@@ -44,7 +44,7 @@ def classify_spam_keyword(df_posts: pd.DataFrame) -> pd.DataFrame:
     :param df_posts: pd.DataFrame
     :return: pd.DataFrame
     """
-    spam_keywords = ['gift card', 'crypto', 'coupon', 'code']
+    spam_keywords = ['gift card', 'crypto', 'coupon', 'code', 'airdrop', 'blockchain']
     utils.logger.info(f"Using following keywords for spam classification: {spam_keywords}")
 
     df_posts['keyword_spam'] = False
