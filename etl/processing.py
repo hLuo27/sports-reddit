@@ -113,3 +113,9 @@ def classify_spam():
     df_posts.loc[((df_posts['score'] <= 1) & df_posts['llm_qwen_spam'] & (df_posts['# Comments'] < 3))
                  | df_posts['keyword_spam'], 'spam'] = True
     utils.logger.info(f"Found {np.round(100 * df_posts['spam'].mean(), 1)}% posts as spam using hybrid algorithm.")
+
+    df_posts.to_excel(f'{base_dir}data/derived/leafs_posts_sentiment_2023-07-01_2024-06-30 v03.xlsx', index=False)
+
+
+if __name__ == "__main__":
+    classify_spam()
