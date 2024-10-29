@@ -84,7 +84,7 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
         raise ValueError(f"Expected model name in {all_bert_models} - got '{model_type}' instead")
     model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
 
-    tokenizer = AutoTokenizer.from_pretrained(model_name)
+    tokenizer = AutoTokenizer.from_pretrained(model_name, max_length=512, truncation=True)
     softmax = torch.nn.Softmax(dim=0)
     sentiment_scores = []
     for p in tqdm(all_texts):
