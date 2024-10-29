@@ -9,7 +9,6 @@ from nltk.tokenize import sent_tokenize
 from textblob import TextBlob
 import torch
 from transformers import AutoModelForSequenceClassification
-from transformers import TFAutoModelForSequenceClassification
 from transformers import AutoTokenizer
 from typing import List
 from transformers import logging
@@ -30,9 +29,7 @@ import src.llm_utils as llm_utils
 
 all_sentiment_modes = ['posts', 'comments']
 nltk_sent_analyer = SentimentIntensityAnalyzer()
-all_bert_models = ["cardiffnlp/twitter-roberta-base-sentiment-latest",
-                   "nlptown/bert-base-multilingual-uncased-sentiment",
-                   ]
+all_bert_models = ["roberta", "bert"]
 
 logging.set_verbosity_error()  # hide warning on RoBERTa model
 assert torch.cuda.is_available(), "Not on GPU"
@@ -70,19 +67,21 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
 
 
-def query_bert(model_name: str, all_texts: List[str]) -> List[float]:
+def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
     """
     Query BERT for sentiment scores. Split paragraph by sentences, get sentiment for each sentence, and then average
-    :param model_name: str
+    :param model_type: str
     :param all_texts: List[str]
     :return: List[float]
     """
-    if model_name == "cardiffnlp/twitter-roberta-base-sentiment-latest":
+    if model_type == "roberta":
+        model_name = "cardiffnlp/twitter-roberta-base-sentiment-latest"
         weights = torch.tensor([-1., 0, 1.]).to(cfg.device)  # returns negative, neutral, positive labels
-    elif model_name == "nlptown/bert-base-multilingual-uncased-sentiment":
+    elif model_type == "bert":
+        model_name = "nlptown/bert-base-multilingual-uncased-sentiment"
         weights = torch.tensor([-1, -0.5, 0, 0.5, 1]).to(cfg.device)  # returns [1, 5] labels
     else:
-        raise ValueError(f"Expected model name in {all_bert_models} - got '{model_name}' instead")
+        raise ValueError(f"Expected model name in {all_bert_models} - got '{model_type}' instead")
     model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
@@ -157,6 +156,10 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
                                           system_prompt="You are a knowledgable reporter of the Toronto Maple Leafs. Your job is to evaluate fan sentiment.",
                                           all_prompts=df_sentiment.loc[col_notnull, f'llm_{col}_prompt'],
                                           batch_size=batch_size)
+
+        for bert_model in all_bert_models:
+            df_sentiment.loc[col_notnull, f'bert_{bert_model}_{col}_sentiment'] \
+                = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
