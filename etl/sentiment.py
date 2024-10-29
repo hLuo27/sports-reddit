@@ -158,7 +158,7 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
                                           batch_size=batch_size)
 
         for bert_model in all_bert_models:
-            df_sentiment.loc[col_notnull, f'bert_{bert_model}_{col}_sentiment'] \
+            df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
                 = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
 
     utils.logger.info("Saving all sentiment scores to Excel...")
