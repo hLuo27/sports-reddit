@@ -12,3 +12,6 @@ for fdr in ignored_folders:
 USER_AGENT = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:109.0) Gecko/20100101 Firefox/117.0'
 REDDIT_CLIENT_ID = os.getenv('REDDIT_CLIENT_ID')
 REDDIT_KEY = os.getenv('REDDIT_KEY')
+
+# for transformers
+device = "cuda"
