@@ -142,10 +142,6 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
             else:
                 sentiment_scores += [np.nan]
 
-    # clear cached responses each batch
-    gc.collect()
-    torch.cuda.empty_cache()
-
     return sentiment_scores
 
 
