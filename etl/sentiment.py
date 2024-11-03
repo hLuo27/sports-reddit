@@ -89,7 +89,7 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
 
     sentiment_scores = []
     for p in tqdm(all_texts):
-        if len(p) == 0:
+        if len(p.strip()) == 0:
             sentiment_scores += [np.nan]
             continue
 
@@ -101,7 +101,7 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
             output = model(**encoded_input)
             softmax = torch.nn.Softmax(dim=1)
             sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
-        except RuntimeError as e:
+        except torch.OutOfMemoryError as e:
             utils.logger.warning(f"Got Error {e} - now processing one at a time for this batch...")
             sentiment_scores_p = []  # list of all sentiment for each sentence
             for s in sentences:
