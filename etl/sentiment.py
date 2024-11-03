@@ -213,24 +213,5 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
 
 if __name__ == "__main__":
-    # TEMP
-
-    for sentiment_mode in ['posts']:
-        df_sentiment = pd.read_excel(
-            f"{base_dir}data/derived/leafs_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v02.xlsx")
-        if sentiment_mode == 'posts':
-            sentiment_cols = ['title', 'text']
-        elif sentiment_mode == 'comments':
-            sentiment_cols = ['text']
-        else:
-            raise ValueError(f"Expected sentiment mode in {all_sentiment_modes} - got {sentiment_mode} instead")
-
-        for col in tqdm(sentiment_cols):
-            col_notnull = df_sentiment[col].notnull()
-            for bert_model in all_bert_models:
-                df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
-                    = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
-
-        df_sentiment.to_excel(
-            f'{base_dir}data/derived/leafs_{sentiment_mode}_{sentiment_mode}_2023-07-01_2024-06-30 v04.xlsx',
-            index=False)
+    for m in ['posts', 'comments']:
+        calculate_sentiment("leafs", sentiment_mode=m)
