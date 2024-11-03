@@ -68,6 +68,15 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
 
 
+def get_cuda_usage() -> None:
+    """
+    Helper function to display current CUDA memory usage
+    :return: None
+    """
+    usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
+    utils.logger.warning(f"CUDA memory usage is {np.round(100 * usage_pct, 1)}% of allocated")
+
+
 def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
     """
     Query BERT for sentiment scores. Split paragraph by sentences, get sentiment for each sentence, and then average
@@ -102,19 +111,17 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
             softmax = torch.nn.Softmax(dim=1)
             sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
         except torch.OutOfMemoryError:
-            usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
-            utils.logger.warning(f"Got Torch out of memory error - using {np.round(100 * usage_pct, 1)}% of allocated "
-                                 f"CUDA memory. Now moving model off GPU and clearing cache.")
+            get_cuda_usage()
+            utils.logger.warning(f"Got Torch out of memory error. Now moving model off GPU and clearing cache.")
             model.cpu()
             del model, tokenizer
             gc.collect()
             torch.cuda.empty_cache()
-            usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
-            utils.logger.warning(f"CUDA memory usage is now {np.round(100 * usage_pct, 1)}% of allocated. Now running "
-                                 f"through model one sentence at a time...")
 
             model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
             tokenizer = AutoTokenizer.from_pretrained(model_name)
+            get_cuda_usage()
+            utils.logger.warning(f"Re-created model and now calling it one sentence at a time...")
 
             sentiment_scores_p = []  # list of all sentiment for each sentence
             for s in sentences:
