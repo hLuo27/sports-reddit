@@ -83,8 +83,8 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
         weights = torch.tensor([-1, -0.5, 0, 0.5, 1]).to(cfg.device)  # returns [1, 5] labels
     else:
         raise ValueError(f"Expected model name in {all_bert_models} - got '{model_type}' instead")
-    model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
 
+    model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
     tokenizer = AutoTokenizer.from_pretrained(model_name)
 
     sentiment_scores = []
@@ -101,8 +101,21 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
             output = model(**encoded_input)
             softmax = torch.nn.Softmax(dim=1)
             sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
-        except torch.OutOfMemoryError as e:
-            utils.logger.warning(f"Got Error {e} - now processing one at a time for this batch...")
+        except torch.OutOfMemoryError:
+            usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
+            utils.logger.warning(f"Got Torch out of memory error - using {np.round(100 * usage_pct, 1)}% of allocated "
+                                 f"CUDA memory. Now moving model off GPU and clearing cache.")
+            model.cpu()
+            del model, tokenizer
+            gc.collect()
+            torch.cuda.empty_cache()
+            usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
+            utils.logger.warning(f"CUDA memory usage is now {np.round(100 * usage_pct, 1)}% of allocated. Now running "
+                                 f"through model one sentence at a time...")
+
+            model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
+            tokenizer = AutoTokenizer.from_pretrained(model_name)
+
             sentiment_scores_p = []  # list of all sentiment for each sentence
             for s in sentences:
                 encoded_input = tokenizer(s, return_tensors='pt', max_length=512).to(cfg.device)
