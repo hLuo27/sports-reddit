@@ -215,7 +215,7 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
-        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v02.xlsx',
+        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.xlsx',
         index=False)
 
 
