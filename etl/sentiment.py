@@ -12,6 +12,7 @@ from transformers import AutoModelForSequenceClassification
 from transformers import AutoTokenizer
 from typing import List
 from transformers import logging
+import gc
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -85,17 +86,36 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
     model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
 
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    softmax = torch.nn.Softmax(dim=0)
+
     sentiment_scores = []
     for p in tqdm(all_texts):
         sentences = sent_tokenize(p)
-        sentiment_scores_p = []  # list of all sentiment for each sentence
-        for s in sentences:
-            encoded_input = tokenizer(s, return_tensors='pt', max_length=512).to(cfg.device)
+        sentiment_scores_p = []
+        try:
+            encoded_input = tokenizer(sentences, return_tensors='pt', max_length=512,
+                                      padding=True, truncation=True).to(cfg.device)
             output = model(**encoded_input)
-            score_s = torch.dot(weights, softmax(output[0][0]).detach()).cpu().numpy()
-            sentiment_scores_p += [float(score_s)]
-        sentiment_scores += [np.mean(sentiment_scores_p)]
+            softmax = torch.nn.Softmax(dim=1)
+            sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
+        except RuntimeError as e:
+            utils.logger.warning(f"Got Error {e} - now processing one at a time for this batch...")
+            sentiment_scores_p = []  # list of all sentiment for each sentence
+            for s in sentences:
+                encoded_input = tokenizer(s, return_tensors='pt', max_length=512).to(cfg.device)
+                output = model(**encoded_input)
+                softmax = torch.nn.Softmax(dim=0)
+                score_s = torch.dot(weights, softmax(output[0][0]).detach()).cpu().numpy()
+                sentiment_scores_p += [float(score_s)]
+        finally:
+            # always executed regardless of try/except being triggered
+            if len(sentiment_scores_p) > 0:
+                sentiment_scores += [np.mean(sentiment_scores_p)]
+            else:
+                sentiment_scores += [np.nan]
+
+    # clear cached responses each batch
+    gc.collect()
+    torch.cuda.empty_cache()
 
     return sentiment_scores
 
@@ -168,5 +188,24 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
 
 if __name__ == "__main__":
-    for m in ['comments']:
-        calculate_sentiment("leafs", sentiment_mode=m)
+    # TEMP
+
+    for sentiment_mode in ['posts', 'comments']:
+        df_sentiment = pd.read_excel(
+            f"{base_dir}data/derived/leafs_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v02.xlsx")
+        if sentiment_mode == 'posts':
+            sentiment_cols = ['title', 'text']
+        elif sentiment_mode == 'comments':
+            sentiment_cols = ['text']
+        else:
+            raise ValueError(f"Expected sentiment mode in {all_sentiment_modes} - got {sentiment_mode} instead")
+
+        for col in tqdm(sentiment_cols):
+            col_notnull = df_sentiment[col].notnull()
+            for bert_model in all_bert_models:
+                df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
+                    = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
+
+        df_sentiment.to_excel(
+            f'{base_dir}data/derived/leafs_{sentiment_mode}_{sentiment_mode}_2023-07-01_2024-06-30 v04.xlsx',
+            index=False)
