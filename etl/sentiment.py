@@ -107,26 +107,31 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
         try:
             encoded_input = tokenizer(sentences, return_tensors='pt', max_length=512,
                                       padding=True, truncation=True).to(cfg.device)
-            output = model(**encoded_input)
+            with torch.no_grad():
+                output = model(**encoded_input)
             softmax = torch.nn.Softmax(dim=1)
             sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
         except torch.OutOfMemoryError:
             get_cuda_usage()
             utils.logger.warning(f"Got Torch out of memory error. Now moving model off GPU and clearing cache.")
-            model.cpu()
-            del model, tokenizer
+            model.to('cpu')
+            del model, tokenizer, encoded_input
             gc.collect()
             torch.cuda.empty_cache()
+
+            get_cuda_usage()
+            utils.logger.info("Cleared cache and now re-creating model...")
 
             model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
             tokenizer = AutoTokenizer.from_pretrained(model_name)
             get_cuda_usage()
-            utils.logger.warning(f"Re-created model and now calling it one sentence at a time...")
+            utils.logger.ifno(f"Re-created model and now calling it one sentence at a time...")
 
             sentiment_scores_p = []  # list of all sentiment for each sentence
             for s in sentences:
                 encoded_input = tokenizer(s, return_tensors='pt', max_length=512).to(cfg.device)
-                output = model(**encoded_input)
+                with torch.no_grad():
+                    output = model(**encoded_input)
                 softmax = torch.nn.Softmax(dim=0)
                 score_s = torch.dot(weights, softmax(output[0][0]).detach()).cpu().numpy()
                 sentiment_scores_p += [float(score_s)]
