@@ -7,6 +7,13 @@ import numpy as np
 from nltk.sentiment.vader import SentimentIntensityAnalyzer
 from nltk.tokenize import sent_tokenize
 from textblob import TextBlob
+import torch
+from transformers import AutoModelForSequenceClassification
+from transformers import AutoTokenizer
+from typing import List
+from transformers import logging
+import gc
+from sklearn.preprocessing import MinMaxScaler
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -18,11 +25,16 @@ base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").re
             )
 sys.path.insert(1, base_dir)
 
+import src.config as cfg
 import src.utils as utils
 import src.llm_utils as llm_utils
 
 all_sentiment_modes = ['posts', 'comments']
 nltk_sent_analyer = SentimentIntensityAnalyzer()
+all_bert_models = ["roberta", "bert"]
+
+logging.set_verbosity_error()  # hide warning on RoBERTa model
+assert torch.cuda.is_available(), "Not on GPU"
 
 
 def nltk_sentiment(p: str, col: str) -> float:
@@ -55,6 +67,83 @@ def textblob_sentiment(p: str) -> Dict[str, float]:
     """
     p = TextBlob(p)
     return {'polarity': p.sentiment.polarity, 'subjectivity': p.sentiment.subjectivity}
+
+
+def get_cuda_usage() -> None:
+    """
+    Helper function to display current CUDA memory usage
+    :return: None
+    """
+    usage_pct = torch.cuda.memory_allocated(0) / torch.cuda.memory_reserved(0)
+    utils.logger.warning(f"CUDA memory usage is {np.round(100 * usage_pct, 1)}% of allocated")
+
+
+def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
+    """
+    Query BERT for sentiment scores. Split paragraph by sentences, get sentiment for each sentence, and then average
+    :param model_type: str
+    :param all_texts: List[str]
+    :return: List[float]
+    """
+    if model_type == "roberta":
+        model_name = "cardiffnlp/twitter-roberta-base-sentiment-latest"
+        weights = torch.tensor([-1., 0, 1.]).to(cfg.device)  # returns negative, neutral, positive labels
+    elif model_type == "bert":
+        model_name = "nlptown/bert-base-multilingual-uncased-sentiment"
+        weights = torch.tensor([-1, -0.5, 0, 0.5, 1]).to(cfg.device)  # returns [1, 5] labels
+    else:
+        raise ValueError(f"Expected model name in {all_bert_models} - got '{model_type}' instead")
+
+    model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
+    tokenizer = AutoTokenizer.from_pretrained(model_name)
+
+    sentiment_scores = []
+    for p in tqdm(all_texts):
+        if len(p.strip()) == 0:
+            sentiment_scores += [np.nan]
+            continue
+
+        sentences = sent_tokenize(p)
+        sentiment_scores_p = []
+        try:
+            encoded_input = tokenizer(sentences, return_tensors='pt', max_length=512,
+                                      padding=True, truncation=True).to(cfg.device)
+            with torch.no_grad():
+                output = model(**encoded_input)
+            softmax = torch.nn.Softmax(dim=1)
+            sentiment_scores_p = torch.tensordot(softmax(output[0]).detach(), weights, dims=1).cpu().numpy()
+        except torch.OutOfMemoryError:
+            get_cuda_usage()
+            utils.logger.warning(f"Got Torch out of memory error. Now moving model off GPU and clearing cache.")
+            model.to('cpu')
+            del model, tokenizer, encoded_input
+            gc.collect()
+            torch.cuda.empty_cache()
+
+            get_cuda_usage()
+            utils.logger.info("Cleared cache and now re-creating model...")
+
+            model = AutoModelForSequenceClassification.from_pretrained(model_name, device_map=cfg.device)
+            tokenizer = AutoTokenizer.from_pretrained(model_name)
+            get_cuda_usage()
+            utils.logger.ifno(f"Re-created model and now calling it one sentence at a time...")
+
+            sentiment_scores_p = []  # list of all sentiment for each sentence
+            for s in sentences:
+                encoded_input = tokenizer(s, return_tensors='pt', max_length=512).to(cfg.device)
+                with torch.no_grad():
+                    output = model(**encoded_input)
+                softmax = torch.nn.Softmax(dim=0)
+                score_s = torch.dot(weights, softmax(output[0][0]).detach()).cpu().numpy()
+                sentiment_scores_p += [float(score_s)]
+        finally:
+            # always executed regardless of try/except being triggered
+            if len(sentiment_scores_p) > 0:
+                sentiment_scores += [np.mean(sentiment_scores_p)]
+            else:
+                sentiment_scores += [np.nan]
+
+    return sentiment_scores
 
 
 def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
@@ -114,12 +203,22 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
                                           all_prompts=df_sentiment.loc[col_notnull, f'llm_{col}_prompt'],
                                           batch_size=batch_size)
 
+        for bert_model in all_bert_models:
+            df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
+                = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
+
+    scaler = MinMaxScaler(feature_range=(-1, 1))
+    cols_to_rescale = [col for col in df_sentiment.columns if 'llm' in col and 'sentiment' in col]
+    utils.logger.info(f"Rescaling columns to range [-1, 1]: {cols_to_rescale}")
+    df_sentiment[cols_to_rescale] = pd.DataFrame(scaler.fit_transform(df_sentiment[cols_to_rescale]),
+                                                 columns=cols_to_rescale)
+
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
-        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v02.xlsx',
+        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.xlsx',
         index=False)
 
 
 if __name__ == "__main__":
-    for m in ['comments']:
+    for m in ['posts', 'comments']:
         calculate_sentiment("leafs", sentiment_mode=m)

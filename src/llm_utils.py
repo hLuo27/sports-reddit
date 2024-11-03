@@ -14,6 +14,7 @@ base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").re
             )
 sys.path.insert(1, base_dir)
 
+import src.config as cfg
 import src.utils as utils
 
 
@@ -92,7 +93,7 @@ def query_llm_all(model_type: str, system_prompt: str, all_prompts: List[str], b
     model = AutoModelForCausalLM.from_pretrained(
         model_name,
         torch_dtype="auto",
-        device_map="cuda"
+        device_map=cfg.device
     )
 
     # https://huggingface.co/docs/transformers/llm_tutorial#wrong-padding-side
