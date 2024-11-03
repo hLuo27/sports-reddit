@@ -89,6 +89,10 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
 
     sentiment_scores = []
     for p in tqdm(all_texts):
+        if len(p) == 0:
+            sentiment_scores += [np.nan]
+            continue
+
         sentences = sent_tokenize(p)
         sentiment_scores_p = []
         try:
@@ -190,7 +194,7 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 if __name__ == "__main__":
     # TEMP
 
-    for sentiment_mode in ['posts', 'comments']:
+    for sentiment_mode in ['posts']:
         df_sentiment = pd.read_excel(
             f"{base_dir}data/derived/leafs_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v02.xlsx")
         if sentiment_mode == 'posts':
