@@ -13,6 +13,7 @@ from transformers import AutoTokenizer
 from typing import List
 from transformers import logging
 import gc
+from sklearn.preprocessing import MinMaxScaler
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -205,6 +206,12 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
         for bert_model in all_bert_models:
             df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
                 = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
+
+    scaler = MinMaxScaler(feature_range=(-1, 1))
+    cols_to_rescale = [col for col in df_sentiment.columns if 'llm' in col and 'sentiment' in col]
+    utils.logger.info(f"Rescaling columns to range [-1, 1]: {cols_to_rescale}")
+    df_sentiment[cols_to_rescale] = pd.DataFrame(scaler.fit_transform(df_sentiment[cols_to_rescale]),
+                                                 columns=cols_to_rescale)
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_excel(
