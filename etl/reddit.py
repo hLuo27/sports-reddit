@@ -34,17 +34,15 @@ def parse_post_submission(submission: praw.models.reddit.submission.Submission) 
     except AttributeError:
         post_author = np.nan
 
+    # Warning: is_self, is_original_content, and link_flair_text are self-reported and inconsistent. For example, many
+    # "link posts" actually contain text the user wrote. Example: https://v.redd.it/2f44thc3br9d1
     # Documentation: https://praw.readthedocs.io/en/stable/code_overview/models/submission.html#praw.models.Submission
     return {'title': submission.title,
             'post_id': submission.id,
             'author': post_author,
             'created_utc': submission.created_utc,  # in Unix Time
-            'selfpost': submission.is_self,  # self-post is text the user wrote - other option is a link post
-            'original_content': submission.is_original_content,
-            # has submission been set as original content?
             'score': submission.score,  # number of upvotes
             'upvote_ratio': submission.upvote_ratio,  # % of upvotes from all votes on the post
-            'flair': submission.link_flair_text,  # topic classification
             'text': submission.selftext,
             'permalink': submission.permalink,  # permanent location on reddit
             'url': submission.url,  # may be a link to a non-reddit URL
@@ -123,15 +121,11 @@ def get_posts_historical(subreddit_name: str, timestamp_utc: int) -> pd.DataFram
                                   timestamp_utc=timestamp_utc)
 
     if isinstance(df_posts, pd.DataFrame):
-        post_cols_arcticshift = ['title', 'id', 'author', 'created_utc', 'is_self', 'is_original_content', 'score',
-                                 'upvote_ratio',
-                                 'link_flair_text', 'selftext', 'permalink', 'url']
+        post_cols_arcticshift = ['title', 'id', 'author', 'created_utc', 'score', 'upvote_ratio',
+                                 'selftext', 'permalink', 'url']
 
         # rename to align with results from Reddit API
         rename_dict = {'id': 'post_id',
-                       'is_self': 'selfpost',
-                       'is_original_content': 'original_content',
-                       'link_flair_text': 'flair',
                        'selftext': 'text',
                        }
 
