@@ -242,7 +242,7 @@ def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date:
                 raise ValueError(f"Expected sentiment mode in {all_sentiment_modes} - got {sentiment_mode} instead")
 
             df_sentiment = dict_input[sentiment_mode]
-            for col in tqdm(sentiment_cols):
+            for col in sentiment_cols:
                 col_notnull = df_sentiment[col].notnull()
                 utils.logger.info(f"Deriving RoBERTa scores for column '{col}'")
                 df_sentiment.loc[col_notnull, f'roberta_{col}_sentiment'] \
