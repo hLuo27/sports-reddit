@@ -219,8 +219,8 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> [pd.Data
     :param end_date: str
     :return: pd.DataFrame, pd.DataFrame
     """
-    post_filepath = f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{end_date}.xlsx"
-    comment_filepath = f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{end_date}.xlsx"
+    post_filepath = f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{end_date}.feather"
+    comment_filepath = f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{end_date}.feather"
 
     if not os.path.exists(post_filepath) or not os.path.exists(comment_filepath):
         run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
@@ -279,15 +279,15 @@ def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> [pd.Data
 
         if df_posts_all.empty:
             raise ValueError(f"No posts found in range [{start_date}, {end_date}] for r/{subreddit_name}")
-        df_posts_all.to_excel(post_filepath, index=False)
+        df_posts_all.to_feather(post_filepath)
 
         df_comments = get_comments(df_posts_all)
         if df_comments.empty:
             raise ValueError(f"No comments found in range [{start_date}, {end_date}] for r/{subreddit_name}")
-        df_comments.to_excel(comment_filepath, index=False)
+        df_comments.to_feather(comment_filepath)
 
     utils.logger.info(f"Loading cached posts and comments from {post_filepath} and {comment_filepath}")
-    return pd.read_excel(post_filepath), pd.read_excel(comment_filepath)
+    return pd.read_feather(post_filepath), pd.read_feather(comment_filepath)
 
 
 if __name__ == "__main__":
