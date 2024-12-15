@@ -146,7 +146,7 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
     return sentiment_scores
 
 
-def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
+def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
     """
     Calculate all sentiment scores for either posts or comments in subreddit_name
     :param subreddit_name: str
@@ -221,4 +221,4 @@ def calculate_sentiment(subreddit_name: str, sentiment_mode: str) -> None:
 
 if __name__ == "__main__":
     for m in ['posts', 'comments']:
-        calculate_sentiment("leafs", sentiment_mode=m)
+        calculate_sentiment_all("leafs", sentiment_mode=m)
