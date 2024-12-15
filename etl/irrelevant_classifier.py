@@ -12,15 +12,15 @@ sys.path.insert(1, base_dir)
 import src.utils as utils
 
 
-def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> pd.DataFrame:
+def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> [pd.DataFrame, pd.DataFrame]:
     """
     Metadata-based classification for irrelevant posts
     :param df_posts: pd.DataFrame
     :param df_comments: pd.DataFrame
-    :return: pd.DataFrame
+    :return: pd.DataFrame, pd.DataFrame
     """
     utils.logger.info(f"Deriving # comments per post")
-    q = (df_comments
+    q = (pl.from_pandas(df_comments)
          .lazy()
          .group_by("post_id")
          .agg(pl.col("comment_id").count().alias("# Comments"))
@@ -28,7 +28,7 @@ def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> pd
     df_counts = q.collect()
 
     utils.logger.info("Now merging with all posts")
-    df_posts = (df_posts
+    df_posts = (pl.from_pandas(df_posts)
                 .join(df_counts, on='post_id', how='left')
                 .with_columns(pl.col("# Comments").fill_null(0).alias("# Comments"))
                 .to_pandas()
@@ -48,7 +48,11 @@ def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> pd
     utils.logger.info(f"Found {np.round(100 * df_relevant.shape[0] / df_relevance_input.shape[0], 1)}% "
                       f"relevant posts")
 
-    return df_relevant
+    df_comments_relevant = df_comments.loc[df_comments['post_id'].isin(df_relevant['post_id'].unique())].copy()
+    utils.logger.info(f"Found {np.round(100 * df_comments_relevant.shape[0] / df_comments.shape[0], 1)}% "
+                      f"comments belonging to a relevant post")
+
+    return df_relevant, df_comments_relevant
 
 
 if __name__ == "__main__":
