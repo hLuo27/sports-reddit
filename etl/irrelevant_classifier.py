@@ -12,15 +12,15 @@ sys.path.insert(1, base_dir)
 import src.utils as utils
 
 
-def load_posts(posts_filepath: str, comments_filepath: str) -> pd.DataFrame:
+def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> pd.DataFrame:
     """
-    Load all posts, derive # comments per post, and add that as a column
-    :param posts_filepath: str
-    :param comments_filepath: str
+    Metadata-based classification for irrelevant posts
+    :param df_posts: pd.DataFrame
+    :param df_comments: pd.DataFrame
     :return: pd.DataFrame
     """
     utils.logger.info(f"Deriving # comments per post")
-    q = (pl.read_excel(comments_filepath)
+    q = (df_comments
          .lazy()
          .group_by("post_id")
          .agg(pl.col("comment_id").count().alias("# Comments"))
@@ -28,22 +28,12 @@ def load_posts(posts_filepath: str, comments_filepath: str) -> pd.DataFrame:
     df_counts = q.collect()
 
     utils.logger.info("Now merging with all posts")
-    df_posts = (pl.read_excel(posts_filepath)
+    df_posts = (df_posts
                 .join(df_counts, on='post_id', how='left')
                 .with_columns(pl.col("# Comments").fill_null(0).alias("# Comments"))
                 .to_pandas()
                 )
 
-    return df_posts
-
-
-def classify_irrelevant() -> pd.DataFrame:
-    """
-    Metadata-based classification for irrelevant posts
-    :return: pd.DataFrame
-    """
-    df_posts = load_posts(f'{base_dir}data/derived/leafs_posts_sentiment_2023-07-01_2024-06-30 v04.xlsx',
-                          f'{base_dir}data/derived/leafs_comments_sentiment_2023-07-01_2024-06-30 v02.xlsx')
     df_relevance_input = df_posts[['title', 'post_id', 'text', 'score', 'upvote_ratio', '# Comments']].copy()
 
     low_engagement_posts = (df_relevance_input['score'] <= 1) & (df_relevance_input['# Comments'] <= 1)
@@ -62,4 +52,6 @@ def classify_irrelevant() -> pd.DataFrame:
 
 
 if __name__ == "__main__":
-    classify_irrelevant()
+    df_posts_all = pd.read_excel(f'{base_dir}data/derived/leafs_posts_sentiment_2023-07-01_2024-06-30 v04.xlsx')
+    df_comments_all = pd.read_excel(f'{base_dir}data/derived/leafs_comments_sentiment_2023-07-01_2024-06-30 v02.xlsx')
+    classify_irrelevant(df_posts_all, df_comments_all)
