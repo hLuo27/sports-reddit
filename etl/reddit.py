@@ -211,76 +211,83 @@ def get_comments(df_posts: pd.DataFrame) -> pd.DataFrame:
     return df_comments
 
 
-def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> None:
+def pull_reddit(subreddit_name: str, start_date: str, end_date: str) -> [pd.DataFrame, pd.DataFrame]:
     """
     Pull all Reddit posts + comments for a subreddit in [start_date, end_date]
     :param subreddit_name: str
     :param start_date: str
     :param end_date: str
-    :return: pd.DataFrame
+    :return: pd.DataFrame, pd.DataFrame
     """
-    run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
+    post_filepath = f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{end_date}.feather"
+    comment_filepath = f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{end_date}.feather"
 
-    if (datetime.strptime(run_date, '%Y-%m-%d') - datetime.strptime(end_date, '%Y-%m-%d')).days > 90:
-        utils.logger.info("End date has been over a quarter ago so we will only use historical archive")
-        df_posts_latest = pd.DataFrame()
-        end_date_historical = end_date
-    else:
-        # Most recent posts can be retrieved using Reddit's API
-        df_posts_latest = get_posts(subreddit_name, num_posts=1000)
-        end_date_historical = pd.to_datetime(df_posts_latest['created_et']).dt.strftime('%Y-%m-%d').max()
-        utils.logger.info(f"Pulled {df_posts_latest.shape[0]} most recent posts from r/{subreddit_name} subreddit "
-                          f"starting from {end_date_historical} to today.")
+    if not os.path.exists(post_filepath) or not os.path.exists(comment_filepath):
+        run_date = pendulum.today('America/Toronto').strftime('%Y-%m-%d')
 
-    # If we need to fill in missing historical posts
-    if start_date < end_date_historical:
-        utils.logger.info(f"Need to backfill historical Reddit posts using Arctic Shift in range [{start_date}, "
-                          f"{end_date_historical}]")
-
-        timestamp_start = utils.convert_to_utc_timestamp(start_date)
-        timestamp_end = utils.convert_to_utc_timestamp(end_date_historical)
-
-        df_posts_historical = []
-        counter = 0
-        with tqdm() as pbar:
-            while timestamp_start < timestamp_end:
-                if counter % 100 == 0:
-                    utils.logger.info(f"Iteration {counter}: Querying {subreddit_name} subreddit for posts after "
-                                      f"{timestamp_start}")
-
-                df_posts_q = get_posts_historical(subreddit_name, timestamp_start)
-                timestamp_start = df_posts_q['created_utc'].max()
-                df_posts_historical += [df_posts_q]
-
-                pbar.update(1)
-                time.sleep(1)
-                counter += 1
-
-        if len(df_posts_historical) > 0:
-            df_posts_historical = pd.concat(df_posts_historical, axis=0)
+        if (datetime.strptime(run_date, '%Y-%m-%d') - datetime.strptime(end_date, '%Y-%m-%d')).days > 90:
+            utils.logger.info("End date has been over a quarter ago so we will only use historical archive")
+            df_posts_latest = pd.DataFrame()
+            end_date_historical = end_date
         else:
-            df_posts_historical = pd.DataFrame()
+            # Most recent posts can be retrieved using Reddit's API
+            df_posts_latest = get_posts(subreddit_name, num_posts=1000)
+            end_date_historical = pd.to_datetime(df_posts_latest['created_et']).dt.strftime('%Y-%m-%d').max()
+            utils.logger.info(f"Pulled {df_posts_latest.shape[0]} most recent posts from r/{subreddit_name} subreddit "
+                              f"starting from {end_date_historical} to today.")
 
-        df_posts_all = (pd.concat([df_posts_latest, df_posts_historical], axis=0)
-                        .sort_values('created_et', ascending=False)
-                        .drop_duplicates(subset=['post_id'])
-                        )
+        # If we need to fill in missing historical posts
+        if start_date < end_date_historical:
+            utils.logger.info(f"Need to backfill historical Reddit posts using Arctic Shift in range [{start_date}, "
+                              f"{end_date_historical}]")
 
-        df_posts_all['created_et_date'] = pd.to_datetime(df_posts_all['created_et']).dt.strftime('%Y-%m-%d')
-        df_posts_all = df_posts_all.loc[(start_date <= df_posts_all['created_et_date'])
-                                        & (df_posts_all['created_et_date'] <= end_date)].copy()
-    else:
-        utils.logger.info("All posts already recently covered")
-        df_posts_all = df_posts_latest.copy()
+            timestamp_start = utils.convert_to_utc_timestamp(start_date)
+            timestamp_end = utils.convert_to_utc_timestamp(end_date_historical)
 
-    if df_posts_all.empty:
-        raise ValueError(f"No posts found in range [{start_date}, {end_date}] for r/{subreddit_name}")
-    df_posts_all.to_excel(f"{base_dir}data/reddit/{subreddit_name}_posts_{start_date}_{end_date}.xlsx", index=False)
+            df_posts_historical = []
+            counter = 0
+            with tqdm() as pbar:
+                while timestamp_start < timestamp_end:
+                    if counter % 100 == 0:
+                        utils.logger.info(f"Iteration {counter}: Querying {subreddit_name} subreddit for posts after "
+                                          f"{timestamp_start}")
 
-    df_comments = get_comments(df_posts_all)
-    if df_comments.empty:
-        raise ValueError(f"No comments found in range [{start_date}, {end_date}] for r/{subreddit_name}")
-    df_comments.to_excel(f"{base_dir}data/reddit/{subreddit_name}_comments_{start_date}_{end_date}.xlsx", index=False)
+                    df_posts_q = get_posts_historical(subreddit_name, timestamp_start)
+                    timestamp_start = df_posts_q['created_utc'].max()
+                    df_posts_historical += [df_posts_q]
+
+                    pbar.update(1)
+                    time.sleep(1)
+                    counter += 1
+
+            if len(df_posts_historical) > 0:
+                df_posts_historical = pd.concat(df_posts_historical, axis=0)
+            else:
+                df_posts_historical = pd.DataFrame()
+
+            df_posts_all = (pd.concat([df_posts_latest, df_posts_historical], axis=0)
+                            .sort_values('created_et', ascending=False)
+                            .drop_duplicates(subset=['post_id'])
+                            )
+
+            df_posts_all['created_et_date'] = pd.to_datetime(df_posts_all['created_et']).dt.strftime('%Y-%m-%d')
+            df_posts_all = df_posts_all.loc[(start_date <= df_posts_all['created_et_date'])
+                                            & (df_posts_all['created_et_date'] <= end_date)].copy()
+        else:
+            utils.logger.info("All posts already recently covered")
+            df_posts_all = df_posts_latest.copy()
+
+        if df_posts_all.empty:
+            raise ValueError(f"No posts found in range [{start_date}, {end_date}] for r/{subreddit_name}")
+        df_posts_all.to_feather(post_filepath)
+
+        df_comments = get_comments(df_posts_all)
+        if df_comments.empty:
+            raise ValueError(f"No comments found in range [{start_date}, {end_date}] for r/{subreddit_name}")
+        df_comments.to_feather(comment_filepath)
+
+    utils.logger.info(f"Loading cached posts and comments from {post_filepath} and {comment_filepath}")
+    return pd.read_feather(post_filepath), pd.read_feather(comment_filepath)
 
 
 if __name__ == "__main__":
