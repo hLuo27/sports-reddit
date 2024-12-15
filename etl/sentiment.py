@@ -153,9 +153,9 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
     :param sentiment_mode: str
     :return: None
     """
-    cache_filepath = f'{base_dir}data/reddit/{subreddit_name}_{sentiment_mode}_2023-07-01_2024-06-30.xlsx'
-    utils.logger.info(f"Reading {sentiment_mode} in subreddit {subreddit_name} from {cache_filepath}")
-    df_sentiment = pd.read_excel(cache_filepath)
+    input_filepath = f'{base_dir}data/reddit/{subreddit_name}_{sentiment_mode}_2023-07-01_2024-06-30.feather'
+    utils.logger.info(f"Reading {sentiment_mode} in subreddit {subreddit_name} from {input_filepath}")
+    df_sentiment = pd.read_feather(input_filepath)
 
     if sentiment_mode == 'posts':
         sentiment_cols = ['title', 'text']
@@ -215,22 +215,24 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
                                                  columns=cols_to_rescale)
 
     utils.logger.info("Saving all sentiment scores to Excel...")
-    df_sentiment.to_excel(
-        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.xlsx',
-        index=False)
+    df_sentiment.to_feather(
+        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.feather')
 
 
-def calculate_sentiment_pipeline(subreddit_name: str, dict_input: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
+def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date: str,
+                                 dict_input: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
     """
     Calculate RoBERTa sentiment scores as part of final processing pipeline
     :param subreddit_name: str
+    :param start_date: str
+    :param end_date: str
     :param dict_input: dict
     :return: dict
     """
     dict_sentiment = {}
     for sentiment_mode in ['posts', 'comments']:
-        cache_filepath = f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 ' \
-                         f'v06.xlsx'
+        cache_filepath = f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_{start_date}_{end_date}' \
+                         f'.feather'
         if not os.path.exists(cache_filepath):
             if sentiment_mode == 'posts':
                 sentiment_cols = ['title', 'text']
@@ -247,10 +249,10 @@ def calculate_sentiment_pipeline(subreddit_name: str, dict_input: Dict[str, pd.D
                     = query_bert('roberta', df_sentiment.loc[col_notnull, col])
 
             utils.logger.info(f"Saving sentiment scores to cached Excel at {cache_filepath}")
-            df_sentiment.to_excel(cache_filepath, index=False)
+            df_sentiment.to_feather(cache_filepath)
 
         utils.logger.info(f"Reading sentiment scores from cached Excel at {cache_filepath}")
-        dict_sentiment[sentiment_mode] = pd.read_excel(cache_filepath)
+        dict_sentiment[sentiment_mode] = pd.read_feather(cache_filepath)
 
     return dict_sentiment
 
