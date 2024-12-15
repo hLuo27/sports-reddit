@@ -203,6 +203,7 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
                                           all_prompts=df_sentiment.loc[col_notnull, f'llm_{col}_prompt'],
                                           batch_size=batch_size)
 
+        utils.logger.info(f"Deriving BERT scores for column '{col}'")
         for bert_model in all_bert_models:
             df_sentiment.loc[col_notnull, f'{bert_model}_{col}_sentiment'] \
                 = query_bert(bert_model, df_sentiment.loc[col_notnull, col])
@@ -217,6 +218,41 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
     df_sentiment.to_excel(
         f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.xlsx',
         index=False)
+
+
+def calculate_sentiment_pipeline(subreddit_name: str, dict_input: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
+    """
+    Calculate RoBERTa sentiment scores as part of final processing pipeline
+    :param subreddit_name: str
+    :param dict_input: dict
+    :return: dict
+    """
+    dict_sentiment = {}
+    for sentiment_mode in ['posts', 'comments']:
+        cache_filepath = f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 ' \
+                         f'v06.xlsx'
+        if not os.path.exists(cache_filepath):
+            if sentiment_mode == 'posts':
+                sentiment_cols = ['title', 'text']
+            elif sentiment_mode == 'comments':
+                sentiment_cols = ['text']
+            else:
+                raise ValueError(f"Expected sentiment mode in {all_sentiment_modes} - got {sentiment_mode} instead")
+
+            df_sentiment = dict_input[sentiment_mode]
+            for col in tqdm(sentiment_cols):
+                col_notnull = df_sentiment[col].notnull()
+                utils.logger.info(f"Deriving RoBERTa scores for column '{col}'")
+                df_sentiment.loc[col_notnull, f'roberta_{col}_sentiment'] \
+                    = query_bert('roberta', df_sentiment.loc[col_notnull, col])
+
+            utils.logger.info(f"Saving sentiment scores to cached Excel at {cache_filepath}")
+            df_sentiment.to_excel(cache_filepath, index=False)
+
+        utils.logger.info(f"Reading sentiment scores from cached Excel at {cache_filepath}")
+        dict_sentiment[sentiment_mode] = pd.read_excel(cache_filepath)
+
+    return dict_sentiment
 
 
 if __name__ == "__main__":
