@@ -8,7 +8,7 @@ pendulum==3.0.0
 nltk==3.9.1
 textblob==0.18.0.post0
 torch==2.4.1+cu118
-transformers==4.45.2
+transformers==4.47.1
 polars==1.8.2
 pyarrow==17.0.0
 fastexcel==0.12.0
