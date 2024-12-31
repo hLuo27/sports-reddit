@@ -40,9 +40,10 @@ def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> [p
     utils.logger.info(f"Found {np.round(100 * low_engagement_posts.sum() / df_relevance_input.shape[0], 1)}% "
                       f"low-engagement posts")
 
-    downvoted_posts = df_relevance_input['upvote_ratio'] < 0.3
+    downvote_threshold = df_relevance_input['upvote_ratio'].quantile(0.1)
+    downvoted_posts = df_relevance_input['upvote_ratio'] < downvote_threshold
     utils.logger.info(f"Found {np.round(100 * downvoted_posts.sum() / df_relevance_input.shape[0], 1)}% "
-                      f"highly-downvoted posts")
+                      f"highly-downvoted posts using threshold {downvote_threshold}")
 
     df_relevant = df_relevance_input.loc[~ (low_engagement_posts | downvoted_posts)].copy()
     utils.logger.info(f"Found {np.round(100 * df_relevant.shape[0] / df_relevance_input.shape[0], 1)}% "
