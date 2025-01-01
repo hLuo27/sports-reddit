@@ -13,6 +13,7 @@ import src.utils as utils
 from etl.reddit import pull_reddit
 from etl.irrelevant_classifier import classify_irrelevant
 from etl.sentiment import calculate_sentiment_pipeline
+from etl.aggregation import aggregate_all
 
 all_sentiment_modes = ['posts', 'comments']
 
@@ -26,6 +27,7 @@ def processing_pipeline(subreddit_name: str, start_date: str, end_date: str):
                                                               'comments': df_comments_relevant,
                                                               },
                                                   )
+    df_agg = aggregate_all(dict_sentiment)
 
 
 if __name__ == "__main__":
