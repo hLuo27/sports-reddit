@@ -1,6 +1,7 @@
 import os
 import sys
 import polars as pl
+import pandas as pd
 from typing import Dict
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
@@ -96,16 +97,20 @@ def aggregate_comments(df_posts: pl.DataFrame, df_comments: pl.DataFrame) -> pl.
     return df_agg_comments
 
 
-def aggregate_all(dict_sentiment: Dict[str, pl.DataFrame]) -> pl.DataFrame:
+def aggregate_all(dict_sentiment: Dict[str, pd.DataFrame]) -> pl.DataFrame:
     """
     Wrapper function around aggregating all posts/comments
     :param dict_sentiment: Dict
     :return: pl.DataFrame
     """
-    df_agg_posts = aggregate_posts(dict_sentiment['posts'])
-    df_agg_comments = aggregate_comments(dict_sentiment['posts'], dict_sentiment['comments'])
+    df_posts, df_comments = pl.from_pandas(dict_sentiment['posts']), pl.from_pandas(dict_sentiment['comments'])
+    df_agg_posts = aggregate_posts(df_posts)
+    df_agg_comments = aggregate_comments(df_posts, df_comments)
+
     df_agg = df_agg_posts.join(df_agg_comments,
                                on='created_et_date',
                                how='full',
                                )
+    utils.logger.info(f"Successfully aggregated posts/comments, resulting in {df_agg.shape[0]} rows")
+
     return df_agg
