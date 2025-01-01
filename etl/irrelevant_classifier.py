@@ -34,7 +34,7 @@ def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> [p
                 .to_pandas()
                 )
 
-    df_relevance_input = df_posts[['title', 'post_id', 'text', 'score', 'upvote_ratio', '# Comments']].copy()
+    df_relevance_input = df_posts.copy()
 
     low_engagement_posts = (df_relevance_input['score'] <= 1) & (df_relevance_input['# Comments'] <= 1)
     utils.logger.info(f"Found {np.round(100 * low_engagement_posts.sum() / df_relevance_input.shape[0], 1)}% "
@@ -57,6 +57,6 @@ def classify_irrelevant(df_posts: pd.DataFrame, df_comments: pd.DataFrame) -> [p
 
 
 if __name__ == "__main__":
-    df_posts_all = pd.read_excel(f'{base_dir}data/derived/leafs_posts_sentiment_2023-07-01_2024-06-30 v04.xlsx')
-    df_comments_all = pd.read_excel(f'{base_dir}data/derived/leafs_comments_sentiment_2023-07-01_2024-06-30 v02.xlsx')
+    df_posts_all = pd.read_feather(f"{base_dir}data/reddit/leafs_posts_2023-07-01_2024-06-30.feather")
+    df_comments_all = pd.read_feather(f"{base_dir}data/reddit/leafs_comments_2023-07-01_2024-06-30.feather")
     classify_irrelevant(df_posts_all, df_comments_all)

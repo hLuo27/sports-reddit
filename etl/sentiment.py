@@ -146,14 +146,16 @@ def query_bert(model_type: str, all_texts: List[str]) -> List[float]:
     return sentiment_scores
 
 
-def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
+def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str, start_date: str, end_date: str) -> None:
     """
     Calculate all sentiment scores for either posts or comments in subreddit_name
     :param subreddit_name: str
     :param sentiment_mode: str
+    :param start_date: str
+    :param end_date: str
     :return: None
     """
-    input_filepath = f'{base_dir}data/reddit/{subreddit_name}_{sentiment_mode}_2023-07-01_2024-06-30.feather'
+    input_filepath = f'{base_dir}data/reddit/{subreddit_name}_{sentiment_mode}_{start_date}_{end_date}.feather'
     utils.logger.info(f"Reading {sentiment_mode} in subreddit {subreddit_name} from {input_filepath}")
     df_sentiment = pd.read_feather(input_filepath)
 
@@ -216,7 +218,7 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str) -> None:
 
     utils.logger.info("Saving all sentiment scores to Excel...")
     df_sentiment.to_feather(
-        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_2023-07-01_2024-06-30 v05.feather')
+        f'{base_dir}data/derived/{subreddit_name}_{sentiment_mode}_sentiment_{start_date}_{end_date} v05.feather')
 
 
 def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date: str,
@@ -259,4 +261,4 @@ def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date:
 
 if __name__ == "__main__":
     for m in ['posts', 'comments']:
-        calculate_sentiment_all("leafs", sentiment_mode=m)
+        calculate_sentiment_all("leafs", sentiment_mode=m, start_date="2023-07-01", end_date="2024-06-30")
