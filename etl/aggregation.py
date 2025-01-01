@@ -110,6 +110,7 @@ def aggregate_all(dict_sentiment: Dict[str, pd.DataFrame]) -> pl.DataFrame:
     df_agg = df_agg_posts.join(df_agg_comments,
                                on='created_et_date',
                                how='full',
+                               coalesce=True,
                                )
     utils.logger.info(f"Successfully aggregated posts/comments, resulting in {df_agg.shape[0]} rows")
 
