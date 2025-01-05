@@ -96,22 +96,40 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
                                'SAP Center at San Jose': 'SAP Center',
                                }
 
+    utils.logger.info("Deriving game metrics...")
     df_games_processed = (pl.from_pandas(df_games)
         .with_columns(
         (pl.col('Shots') - pl.col('Opponent Shots')).alias('Shot Differential'),
         (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
-        (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))
+        (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
     )
-        .join(pl.from_pandas(df_teams).drop(['name', 'abbreviation']).rename({'arena': 'Arena'}),
-              on='Arena',
-              how='left',
-              )
-        .with_columns(
+    )
+
+    utils.logger.info("Merging with arena capacities...")
+    df_games_processed = df_games_processed.join(
+        pl.from_pandas(df_teams).drop(['name', 'abbreviation']).rename({'arena': 'Arena', 'Location': 'City'}),
+        on='Arena',
+        how='left',
+    )
+    arenas_missing_capacities = (df_games_processed.filter(pl.col("Capacity").is_null())
+                                 .select("Arena")
+                                 .unique()
+                                 .to_series()
+                                 .to_list()
+                                 )
+    if len(arenas_missing_capacities) > 0:
+        utils.logger.warning(f"Missing capacities for arenas: {arenas_missing_capacities}")
+    else:
+        utils.logger.info("All arenas successfully mapped")
+
+    utils.logger.info("Deriving metrics based on capacities + time zones")
+    df_games_processed = (df_games_processed.with_columns(
         (pl.col('Attendance') / pl.col('Capacity')).alias('% Capacity'),
         (pl.col('Time Zone').replace({'ET': 'America/Toronto',
                                       'CT': 'America/Winnipeg',
                                       'MT': 'America/Edmonton',
                                       'PT': 'America/Vancouver',
+                                      'Sweden': 'Europe/Stockholm',
                                       })).alias('Time Zone Python'),
         (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()
          ).str.strptime(pl.Datetime, "%Y-%m-%d %I:%M %p").alias('Datetime (Local)')
@@ -126,13 +144,5 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
             .alias("Datetime (ET)")
     )
     )
-
-    arenas_missing_capacities = (df_games_processed.filter(pl.col("Capacity").is_null())
-                                 .select("Arena")
-                                 .unique()
-                                 .to_series()
-                                 .to_list()
-                                 )
-    utils.logger.warning(f"Missing capacities for arenas: {arenas_missing_capacities}")
 
     return df_games_processed
