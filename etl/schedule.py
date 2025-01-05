@@ -6,6 +6,7 @@ import sportsipy.nhl.schedule as nhl_schedule
 import time
 from typing import Dict
 import polars as pl
+import pytz
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -13,6 +14,8 @@ base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").re
 sys.path.insert(1, base_dir)
 
 import src.utils as utils
+
+eastern_tz = pytz.timezone("America/Toronto")
 
 
 def get_nhl_game_details(g: nhl_schedule.Game) -> Dict:
@@ -34,12 +37,21 @@ def get_nhl_game_details(g: nhl_schedule.Game) -> Dict:
               'Corsi %': g.corsi_for_percentage,
               'Fenwick %': g.fenwick_for_percentage,
               'PDO': g.pdo,
+              'Goals': g.goals_scored,
+              'Opponent Goals': g.goals_allowed,
               'Shots': g.shots_on_goal,
               'Opponent Shots': g.opp_shots_on_goal,
               'PIM': g.penalties_in_minutes,
               'Opponent PIM': g.opp_penalties_in_minutes,
               }
     return dict_g
+
+
+# Convert to Eastern Time
+def convert_to_et(datetime_local, timezone):
+    local_tz = pytz.timezone(timezone)
+    local_dt = local_tz.localize(datetime_local)
+    return local_dt.astimezone(eastern_tz)
 
 
 def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
@@ -69,13 +81,46 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
         time.sleep(10)
         df_games += [dict_g]
 
+    # keys are sportsipy name, values are wikipedia name
+    sportsipy_arena_mapping = {'Madison Square Garden (IV)': 'Madison Square Garden',
+                               'PNC Arena': 'Lenovo Center',
+                               'Amerant Bank Arena': 'FLA Live Arena',
+                               'SAP Center at San Jose': 'SAP Center',
+                               }
+
     df_games_processed = (pl.from_pandas(df_games)
         .with_columns(
         (pl.col('Shots') - pl.col('Opponent Shots')).alias('Shot Differential'),
         (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
-        (pl.when(pl.col('Location') == 'Home').then(team_abbr).otherwise(pl.col('Opponent'))).alias('Home Team'),
-        # TODO: Double check
+        (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))
     )
+        .join(pl.from_pandas(df_teams).drop(['name', 'abbreviation']).rename({'arena': 'Arena'}),
+              on='Arena',
+              how='left',
+              )
+        .with_columns(
+        (pl.col('Attendance') / pl.col('Capacity')).alias('% Capacity'),
+        (pl.col('Time Zone').replace({'ET': 'America/Toronto',
+                                      'CT': 'America/Winnipeg',
+                                      'MT': 'America/Edmonton',
+                                      'PT': 'America/Vancouver',
+                                      })).alias('Time Zone Python'),
+        (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()).str.strptime(pl.Datetime,
+                                                                                        "%Y-%m-%d %I:%M %p").alias(
+            'Datetime (Local)')
+    )
+        .with_columns(
+
+        pl.when(pl.col("Time Zone Python").is_null()).then(None).otherwise(
+            pl.struct(["Datetime (Local)", "Time Zone Python"])
+                .map_elements(
+                lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
+                return_dtype=pl.Datetime,
+                skip_nulls=True,
+            ))
+            .alias("Datetime (ET)")
+    )
+
     )
 
     return df_games_processed
