@@ -7,6 +7,7 @@ import time
 from typing import Dict
 import polars as pl
 import pytz
+from datetime import datetime
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -47,8 +48,15 @@ def get_nhl_game_details(g: nhl_schedule.Game) -> Dict:
     return dict_g
 
 
-# Convert to Eastern Time
-def convert_to_et(datetime_local, timezone):
+def convert_to_et(datetime_local: datetime, timezone: str) -> [datetime, None]:
+    """
+    Convert local time in timezone to ET
+    :param datetime_local: datetime
+    :param timezone: str
+    :return: datetime
+    """
+    if timezone is None:
+        return None
     local_tz = pytz.timezone(timezone)
     local_dt = local_tz.localize(datetime_local)
     return local_dt.astimezone(eastern_tz)
@@ -105,22 +113,26 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
                                       'MT': 'America/Edmonton',
                                       'PT': 'America/Vancouver',
                                       })).alias('Time Zone Python'),
-        (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()).str.strptime(pl.Datetime,
-                                                                                        "%Y-%m-%d %I:%M %p").alias(
-            'Datetime (Local)')
+        (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()
+         ).str.strptime(pl.Datetime, "%Y-%m-%d %I:%M %p").alias('Datetime (Local)')
     )
         .with_columns(
-
-        pl.when(pl.col("Time Zone Python").is_null()).then(None).otherwise(
-            pl.struct(["Datetime (Local)", "Time Zone Python"])
-                .map_elements(
-                lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
-                return_dtype=pl.Datetime,
-                skip_nulls=True,
-            ))
+        pl.struct(["Datetime (Local)", "Time Zone Python"])
+            .map_elements(
+            lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
+            return_dtype=pl.Datetime,
+            skip_nulls=True,
+        )
             .alias("Datetime (ET)")
     )
-
     )
+
+    arenas_missing_capacities = (df_games_processed.filter(pl.col("Capacity").is_null())
+                                 .select("Arena")
+                                 .unique()
+                                 .to_series()
+                                 .to_list()
+                                 )
+    utils.logger.warning(f"Missing capacities for arenas: {arenas_missing_capacities}")
 
     return df_games_processed
