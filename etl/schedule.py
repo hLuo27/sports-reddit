@@ -68,26 +68,34 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
     :param team_abbr: str
     :return: pl.DataFrame
     """
-    # Based on manual derivation in Schedule.ipynb
-    df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
-    all_games = utils.safe_execute(nhl_schedule.Schedule,
-                                   log_id=f'SCHEDULE {team_abbr}',
-                                   max_retries=5,
-                                   sleep_time=60 * 30,  # retry after 30mins since we got a 429 retry after 60mins
-                                   abbreviation=team_abbr,
-                                   year=2024,
-                                   )
+    cache_filepath_raw = f"{base_dir}data/sportsipy/nhl_{team_abbr}_2024.csv"
+    if not os.path.exists(cache_filepath_raw):
+        utils.logger.info(f"Cached sportsipy data not found at {cache_filepath_raw} - now re-pulling")
+        # Based on manual derivation in Schedule.ipynb
+        df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
+        all_games = utils.safe_execute(nhl_schedule.Schedule,
+                                       log_id=f'SCHEDULE {team_abbr}',
+                                       max_retries=5,
+                                       sleep_time=60 * 30,  # retry after 30mins since we got a 429 retry after 60mins
+                                       abbreviation=team_abbr,
+                                       year=2024,
+                                       )
 
-    df_games = []
-    for g in tqdm(all_games):
-        dict_g = utils.safe_execute(get_nhl_game_details,
-                                    log_id=f'GAME LOG {team_abbr} | GAME {list(all_games).index(g) + 1}',
-                                    max_retries=5,
-                                    sleep_time=60 * 30,  # retry after 30mins since we got a 429 retry after 60mins
-                                    g=g,
-                                    )
-        time.sleep(10)
-        df_games += [dict_g]
+        df_games = []
+        for g in tqdm(all_games):
+            dict_g = utils.safe_execute(get_nhl_game_details,
+                                        log_id=f'GAME LOG {team_abbr} | GAME {list(all_games).index(g) + 1}',
+                                        max_retries=5,
+                                        sleep_time=60 * 30,  # retry after 30mins since we got a 429 retry after 60mins
+                                        g=g,
+                                        )
+            time.sleep(10)
+            df_games += [dict_g]
+
+        df_games = pd.DataFrame(df_games)
+        df_games.to_csv(cache_filepath_raw, index=False)
+
+    utils.logger.info(f"Reading raw sportsipy data from {cache_filepath_raw}")
 
     # keys are sportsipy name, values are wikipedia name
     sportsipy_arena_mapping = {'Madison Square Garden (IV)': 'Madison Square Garden',
