@@ -14,3 +14,4 @@ pyarrow==17.0.0
 fastexcel==0.12.0
 scikit-learn==1.5.2
 git+https://github.com/davidjkrause/sportsipy@master
+pytz==2024.1
