@@ -61,10 +61,18 @@ def aggregate_comments(df_posts: pl.DataFrame, df_comments: pl.DataFrame) -> pl.
     :param df_comments: pl.DataFrame
     :return: pl.DataFrame
     """
-    # Note: Need to add post creation date + post author to comment data
-    df_comments = (df_posts[['post_id', 'created_et_date', 'author']]
+    # derive comment date in ET
+    df_comments = (df_comments.with_columns(
+        pl.from_pandas(utils.convert_utc(df_comments.to_pandas()['created_utc'])).alias('created_et')
+    ).with_columns(
+        pl.col('created_et').dt.strftime('%Y-%m-%d').alias('created_et_date')
+    )
+    )
+
+    # Note: Need to add post author to comment data
+    df_comments = (df_posts[['post_id', 'author']]
                    .rename({'author': 'author_post'})
-                   .join(df_comments[['post_id', 'comment_id', 'author', 'text', 'is_op',
+                   .join(df_comments[['post_id', 'comment_id', 'created_et_date', 'author', 'text', 'is_op',
                                       'score', 'permalink', 'comment_level',
                                       'roberta_text_sentiment',
                                       ]],
@@ -110,6 +118,7 @@ def aggregate_all(dict_sentiment: Dict[str, pd.DataFrame]) -> pl.DataFrame:
     df_agg = df_agg_posts.join(df_agg_comments,
                                on='created_et_date',
                                how='full',
+                               coalesce=True,
                                )
     utils.logger.info(f"Successfully aggregated posts/comments, resulting in {df_agg.shape[0]} rows")
 
