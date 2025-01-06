@@ -48,18 +48,18 @@ def get_nhl_game_details(g: nhl_schedule.Game) -> Dict:
     return dict_g
 
 
-def convert_to_et(datetime_local: datetime, timezone: str) -> [datetime, None]:
+def local_to_utc(date_local: str, time_local: str, timezone: str) -> [datetime, None]:
     """
-    Convert local time in timezone to ET
-    :param datetime_local: datetime
+    Convert local time in timezone to UTC
+    :param date_local: str
+    :param time_local: str
     :param timezone: str
     :return: datetime
     """
-    if timezone is None:
-        return None
-    local_tz = pytz.timezone(timezone)
-    local_dt = local_tz.localize(datetime_local)
-    return local_dt.astimezone(eastern_tz)
+    datetime_local = datetime.strptime(f"{date_local} {time_local.lower()}", "%Y-%m-%d %I:%M %p")
+    datetime_local = pytz.timezone(timezone).localize(datetime_local)
+
+    return datetime_local.astimezone(pytz.utc)
 
 
 def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
@@ -154,16 +154,14 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
                                           'PT': 'America/Vancouver',
                                           'Sweden': 'Europe/Stockholm',
                                           })).alias('Time Zone Python'),
-            (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()
-             ).str.strptime(pl.Datetime, "%Y-%m-%d %I:%M %p").alias('Datetime (Local)')
         )
             .with_columns(
-            pl.struct(["Datetime (Local)", "Time Zone Python"])
-                .map_elements(
-                lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
-                return_dtype=pl.Datetime,
-                skip_nulls=True,
-            )
+            pl.struct(["Date", "Time", "Time Zone Python"])
+                .map_elements(lambda t: local_to_utc(t["Date"], t["Time"], t["Time Zone Python"]),
+                              return_dtype=pl.Datetime,
+                              skip_nulls=True,
+                              )
+                .dt.convert_time_zone('America/Toronto')
                 .alias("Datetime (ET)")
         )
         )
