@@ -68,11 +68,12 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
     :param team_abbr: str
     :return: pl.DataFrame
     """
+    # Based on manual derivation in Schedule.ipynb
+    df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
+
     cache_filepath_raw = f"{base_dir}data/sportsipy/nhl_{team_abbr}_2024.csv"
     if not os.path.exists(cache_filepath_raw):
         utils.logger.info(f"Cached sportsipy data not found at {cache_filepath_raw} - now re-pulling")
-        # Based on manual derivation in Schedule.ipynb
-        df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
         all_games = utils.safe_execute(nhl_schedule.Schedule,
                                        log_id=f'SCHEDULE {team_abbr}',
                                        max_retries=5,
