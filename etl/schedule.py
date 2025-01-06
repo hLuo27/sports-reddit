@@ -64,13 +64,10 @@ def convert_to_et(datetime_local: datetime, timezone: str) -> [datetime, None]:
 
 def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
     """
-    Pull and process hockey-reference schedule data for a specific team
+    Pull hockey-reference schedule data for a specific team
     :param team_abbr: str
     :return: pl.DataFrame
     """
-    # Based on manual derivation in Schedule.ipynb
-    df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
-
     cache_filepath_raw = f"{base_dir}data/sportsipy/nhl_{team_abbr}_2024.csv"
     if not os.path.exists(cache_filepath_raw):
         utils.logger.info(f"Cached sportsipy data not found at {cache_filepath_raw} - now re-pulling")
@@ -98,61 +95,86 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
 
     utils.logger.info(f"Reading raw sportsipy data from {cache_filepath_raw}")
     df_games = pl.scan_csv(cache_filepath_raw).collect()
+    return df_games
 
-    # keys are sportsipy name, values are wikipedia name
-    sportsipy_arena_mapping = {'Madison Square Garden (IV)': 'Madison Square Garden',
-                               'PNC Arena': 'Lenovo Center',
-                               'Amerant Bank Arena': 'FLA Live Arena',
-                               'SAP Center at San Jose': 'SAP Center',
-                               }
 
-    utils.logger.info("Deriving game metrics...")
-    df_games_processed = (pl.from_pandas(df_games)
-        .with_columns(
-        (pl.col('Shots') - pl.col('Opponent Shots')).alias('Shot Differential'),
-        (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
-        (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
-    )
-    )
+def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFrame:
+    """
+    Process schedule
+    :param team_abbr:
+    :param df_games:
+    :return:
+    """
+    cache_filepath = f"{base_dir}data/derived/nhl_{team_abbr}_2024.csv"
+    if not os.path.exists(cache_filepath):
+        utils.logger.info(f"Cached derived sportsipy data not found at {cache_filepath} - now re-processing")
 
-    utils.logger.info("Merging with arena capacities...")
-    df_games_processed = df_games_processed.join(
-        pl.from_pandas(df_teams).drop(['name', 'abbreviation']).rename({'arena': 'Arena', 'Location': 'City'}),
-        on='Arena',
-        how='left',
-    )
-    arenas_missing_capacities = (df_games_processed.filter(pl.col("Capacity").is_null())
-                                 .select("Arena")
-                                 .unique()
-                                 .to_series()
-                                 .to_list()
-                                 )
-    if len(arenas_missing_capacities) > 0:
-        utils.logger.warning(f"Missing capacities for arenas: {arenas_missing_capacities}")
-    else:
-        utils.logger.info("All arenas successfully mapped")
+        # Based on manual derivation in Schedule.ipynb
+        df_teams = pd.read_excel(f'{base_dir}data/derived/nhl_teams.xlsx', sheet_name='Values')
 
-    utils.logger.info("Deriving metrics based on capacities + time zones")
-    df_games_processed = (df_games_processed.with_columns(
-        (pl.col('Attendance') / pl.col('Capacity')).alias('% Capacity'),
-        (pl.col('Time Zone').replace({'ET': 'America/Toronto',
-                                      'CT': 'America/Winnipeg',
-                                      'MT': 'America/Edmonton',
-                                      'PT': 'America/Vancouver',
-                                      'Sweden': 'Europe/Stockholm',
-                                      })).alias('Time Zone Python'),
-        (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()
-         ).str.strptime(pl.Datetime, "%Y-%m-%d %I:%M %p").alias('Datetime (Local)')
-    )
-        .with_columns(
-        pl.struct(["Datetime (Local)", "Time Zone Python"])
-            .map_elements(
-            lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
-            return_dtype=pl.Datetime,
-            skip_nulls=True,
+        # keys are sportsipy name, values are wikipedia name
+        sportsipy_arena_mapping = {'Madison Square Garden (IV)': 'Madison Square Garden',
+                                   'PNC Arena': 'Lenovo Center',
+                                   'Amerant Bank Arena': 'FLA Live Arena',
+                                   'SAP Center at San Jose': 'SAP Center',
+                                   }
+
+        utils.logger.info("Deriving game metrics...")
+        df_games_processed = (df_games
+            .with_columns(
+            (pl.col('Shots') - pl.col('Opponent Shots')).alias('Shot Differential'),
+            (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
+            (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
         )
-            .alias("Datetime (ET)")
-    )
-    )
+        )
 
+        utils.logger.info("Merging with arena capacities...")
+        df_games_processed = df_games_processed.join(
+            pl.from_pandas(df_teams).drop(['name', 'abbreviation']).rename({'arena': 'Arena', 'Location': 'City'}),
+            on='Arena',
+            how='left',
+        )
+        arenas_missing_capacities = (df_games_processed.filter(pl.col("Capacity").is_null())
+                                     .select("Arena")
+                                     .unique()
+                                     .to_series()
+                                     .to_list()
+                                     )
+        if len(arenas_missing_capacities) > 0:
+            utils.logger.warning(f"Missing capacities for arenas: {arenas_missing_capacities}")
+        else:
+            utils.logger.info("All arenas successfully mapped")
+
+        utils.logger.info("Deriving metrics based on capacities + time zones")
+        df_games_processed = (df_games_processed.with_columns(
+            (pl.col('Attendance') / pl.col('Capacity')).alias('% Capacity'),
+            (pl.col('Time Zone').replace({'ET': 'America/Toronto',
+                                          'CT': 'America/Winnipeg',
+                                          'MT': 'America/Edmonton',
+                                          'PT': 'America/Vancouver',
+                                          'Sweden': 'Europe/Stockholm',
+                                          })).alias('Time Zone Python'),
+            (pl.col('Date') + pl.lit(" ") + pl.col('Time').str.to_lowercase()
+             ).str.strptime(pl.Datetime, "%Y-%m-%d %I:%M %p").alias('Datetime (Local)')
+        )
+            .with_columns(
+            pl.struct(["Datetime (Local)", "Time Zone Python"])
+                .map_elements(
+                lambda t: convert_to_et(t["Datetime (Local)"], t["Time Zone Python"]),
+                return_dtype=pl.Datetime,
+                skip_nulls=True,
+            )
+                .alias("Datetime (ET)")
+        )
+        )
+        df_games_processed.write_csv(cache_filepath)
+
+    utils.logger.info(f"Reading processed sportsipy data from {cache_filepath}")
+    df_games_processed = pl.scan_csv(cache_filepath).collect()
     return df_games_processed
+
+
+if __name__ == "__main__":
+    nhl_team = "TOR"
+    df_raw = pull_sportsipy_nhl(nhl_team)
+    df_processed = process_sportsipy_nhl(nhl_team, df_raw)
