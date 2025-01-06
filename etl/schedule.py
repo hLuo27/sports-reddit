@@ -96,6 +96,7 @@ def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
         df_games.to_csv(cache_filepath_raw, index=False)
 
     utils.logger.info(f"Reading raw sportsipy data from {cache_filepath_raw}")
+    df_games = pl.scan_csv(cache_filepath_raw).collect()
 
     # keys are sportsipy name, values are wikipedia name
     sportsipy_arena_mapping = {'Madison Square Garden (IV)': 'Madison Square Garden',
