@@ -4,7 +4,7 @@ import pandas as pd
 from tqdm import tqdm
 import sportsipy.nhl.schedule as nhl_schedule
 import time
-from typing import Dict
+from typing import Dict, List
 import polars as pl
 import pytz
 from datetime import datetime
@@ -60,6 +60,23 @@ def local_to_utc(date_local: str, time_local: str, timezone: str) -> [datetime, 
     datetime_local = pytz.timezone(timezone).localize(datetime_local)
 
     return datetime_local.astimezone(pytz.utc)
+
+
+def calculate_streak(all_scores: List[int]) -> List[int]:
+    """
+    Calculate win/loss streak based on game-by-game points earned in all_scores
+    :param all_scores: list
+    :return: list
+    """
+    streak = 0
+    all_streaks = []
+    for score in all_scores:
+        if score == 2:  # Increment streak for a win
+            streak = streak + 1 if streak >= 0 else 1
+        else:  # Decrement streak for a loss
+            streak = streak - 1 if streak <= 0 else -1
+        all_streaks += [streak]
+    return all_streaks
 
 
 def pull_sportsipy_nhl(team_abbr: str) -> pl.DataFrame:
@@ -173,6 +190,12 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
              ).alias("Points % Season to Date"),  # % points earned during the season so far
         )
         )
+
+        all_streaks = calculate_streak(df_games_processed["Points"].to_list())
+        df_games_processed = df_games_processed.with_columns(
+            pl.Series(all_streaks).alias('Streak')
+        )
+
         df_games_processed.write_csv(cache_filepath)
 
     utils.logger.info(f"Reading processed sportsipy data from {cache_filepath}")
