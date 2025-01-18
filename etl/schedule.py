@@ -167,7 +167,10 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
                               )
                 .dt.convert_time_zone('America/Toronto')
                 .alias("Datetime (ET)"),
-            (pl.col('Points').rolling_sum(window_size=5) / pl.lit(5 * 2)).alias("Points % L5"),  # last 5 games
+            (pl.col('Points').rolling_sum(window_size=5) / pl.lit(5 * 2)
+             ).alias("Points % Last 5 Games"),  # % points earned in last 5 games
+            (pl.col("Points").cum_sum() / (pl.col("Points").cum_count() * 2)
+             ).alias("Points % Season to Date"),  # % points earned during the season so far
         )
         )
         df_games_processed.write_csv(cache_filepath)
