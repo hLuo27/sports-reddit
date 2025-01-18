@@ -14,6 +14,7 @@ from typing import List
 from transformers import logging
 import gc
 from sklearn.preprocessing import MinMaxScaler
+import polars as pl
 
 # Pre-requisites for sentiment analysis/sentence tokenizer
 # import nltk
@@ -222,7 +223,8 @@ def calculate_sentiment_all(subreddit_name: str, sentiment_mode: str, start_date
 
 
 def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date: str,
-                                 dict_input: Dict[str, pd.DataFrame]) -> Dict[str, pd.DataFrame]:
+                                 dict_input: Dict[str, pd.DataFrame],
+                                 ) -> Dict[str, pl.DataFrame]:
     """
     Calculate RoBERTa sentiment scores as part of final processing pipeline
     :param subreddit_name: str
@@ -254,7 +256,7 @@ def calculate_sentiment_pipeline(subreddit_name: str, start_date: str, end_date:
             df_sentiment.to_feather(cache_filepath)
 
         utils.logger.info(f"Reading sentiment scores from cached Excel at {cache_filepath}")
-        dict_sentiment[sentiment_mode] = pd.read_feather(cache_filepath)
+        dict_sentiment[sentiment_mode] = pl.read_ipc(cache_filepath)  # polars format for easier downstream aggregation
 
     return dict_sentiment
 
