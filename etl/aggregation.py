@@ -115,6 +115,12 @@ def aggregate_posts(agg_col: str, df_schedule: pl.DataFrame, df_posts: pl.DataFr
     """
     utils.logger.info(f"Aggregating {df_posts.shape[0]} posts by {agg_col}")
 
+    if agg_col == 'created_et_date':
+        schedule_merge_col = 'Date'
+    else:
+        schedule_merge_col = agg_col
+    utils.logger.info(f"Merging posts with schedules using {schedule_merge_col} in schedule and {agg_col} in posts")
+
     df_agg_posts = (df_posts.lazy()
                     .group_by(agg_col)
                     .agg([pl.col('post_id').n_unique().alias('# Posts'),
@@ -140,7 +146,7 @@ def aggregate_posts(agg_col: str, df_schedule: pl.DataFrame, df_posts: pl.DataFr
                          )
                     .with_columns((pl.col('# Posts') / pl.col('# Comments')).alias('Average # Comments/Post'))
                     .collect()
-                    .join(df_schedule, left_on=agg_col, right_on='Date', how='left', )
+                    .join(df_schedule, left_on=agg_col, right_on=schedule_merge_col, how='left', coalesce=True)
                     .sort(agg_col, descending=False)
                     )
 
@@ -192,7 +198,7 @@ def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl.DataFr
     df_agg_comments = aggregate_comments(agg_col, df_comments)
 
     df_agg = df_agg_posts.join(df_agg_comments,
-                               on='created_et_date',
+                               on=agg_col,
                                how='full',
                                coalesce=True,
                                )
