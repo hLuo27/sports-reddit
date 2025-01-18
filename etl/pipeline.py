@@ -16,7 +16,15 @@ from etl.schedule import pull_sportsipy_nhl, process_sportsipy_nhl
 all_sentiment_modes = ['posts', 'comments']
 
 
-def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: str, end_date: str):
+def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: str, end_date: str) -> None:
+    """
+    Pipeline to pull, process, and analyze Reddit + schedule data
+    :param subreddit_name: str
+    :param sportsipy_team: str
+    :param start_date: str
+    :param end_date: str
+    :return: None
+    """
     df_posts, df_comments = pull_reddit(subreddit_name, start_date, end_date)
     df_posts_relevant, df_comments_relevant = classify_irrelevant(df_posts, df_comments)
 
