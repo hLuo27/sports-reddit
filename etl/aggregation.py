@@ -44,7 +44,7 @@ def preprocess_aggregate(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl
     )
     )
 
-    df_posts, df_comments = pl.from_pandas(dict_sentiment['posts']), pl.from_pandas(dict_sentiment['comments'])
+    df_posts, df_comments = dict_sentiment['posts'], dict_sentiment['comments']
 
     utils.logger.info("Processing posts prior to aggregation...")
     df_posts = df_posts.with_columns(
@@ -198,7 +198,7 @@ def aggregate_comments(df_posts: pl.DataFrame, df_comments: pl.DataFrame) -> pl.
     return df_agg_comments
 
 
-def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pd.DataFrame]) -> pl.DataFrame:
+def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl.DataFrame]) -> pl.DataFrame:
     """
     Wrapper function around aggregating all posts/comments
     :param df_schedule: pl.DataFrame
