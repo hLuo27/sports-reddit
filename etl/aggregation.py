@@ -105,80 +105,61 @@ def add_boxscore_index(df: pl.DataFrame, df_schedule: pl.DataFrame) -> pl.DataFr
     return df
 
 
-def aggregate_posts(df_posts: pl.DataFrame) -> pl.DataFrame:
+def aggregate_posts(agg_col: str, df_schedule: pl.DataFrame, df_posts: pl.DataFrame) -> pl.DataFrame:
     """
     Aggregate posts dataframe by date
+    :param agg_col: str
+    :param df_schedule: pl.DataFrame
     :param df_posts: pl.DataFrame
     :return: pl.DataFrame
     """
-    utils.logger.info(f"Aggregating {df_posts.shape[0]} posts...")
+    utils.logger.info(f"Aggregating {df_posts.shape[0]} posts by {agg_col}")
 
-    q = (df_posts.lazy()
-         .group_by('created_et_date')
-         .agg([pl.col('post_id').n_unique().alias('# Posts'),
-               pl.col('# Comments').sum().alias('# Comments'),
-               pl.col('author').n_unique().alias('# Unique Posting Users'),
-               pl.col('score').mean().alias('Average # Upvotes/Post'),
-               pl.col('upvote_ratio').mean().alias('Average Upvote Ratio/Post'),
-               ]
-              + [pl.col(f'roberta_{content_type}_sentiment').mean()
-              .alias(f'Average Post {content_type.title()} Sentiment')
-                 for content_type in ['title', 'text']
-                 ]
-              + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('# Comments')).sum()
-                  / pl.col('# Comments').sum()
-                  ).alias(f'Engagement Weighted Average Post {content_type.title()} Sentiment')
-                 for content_type in ['title', 'text']
-                 ]
-              + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('score')).sum() / pl.col('score').sum()
-                  ).alias(f'Agreement Weighted Average Post {content_type.title()} Sentiment')
-                 for content_type in ['title', 'text']
-                 ]
-              )
-         .with_columns(
-        (pl.col('# Posts') / pl.col('# Comments')).alias('Average # Comments/Post')
-    )
-         .sort('created_et_date', descending=False)
-         )
+    df_agg_posts = (df_posts.lazy()
+                    .group_by(agg_col)
+                    .agg([pl.col('post_id').n_unique().alias('# Posts'),
+                          pl.col('# Comments').sum().alias('# Comments'),
+                          pl.col('author').n_unique().alias('# Unique Posting Users'),
+                          pl.col('score').mean().alias('Average # Upvotes/Post'),
+                          pl.col('upvote_ratio').mean().alias('Average Upvote Ratio/Post'),
+                          ]
+                         + [pl.col(f'roberta_{content_type}_sentiment').mean()
+                         .alias(f'Average Post {content_type.title()} Sentiment')
+                            for content_type in ['title', 'text']
+                            ]
+                         + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('# Comments')).sum()
+                             / pl.col('# Comments').sum()
+                             ).alias(f'Engagement Weighted Average Post {content_type.title()} Sentiment')
+                            for content_type in ['title', 'text']
+                            ]
+                         + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('score')).sum()
+                             / pl.col('score').sum()
+                             ).alias(f'Agreement Weighted Average Post {content_type.title()} Sentiment')
+                            for content_type in ['title', 'text']
+                            ]
+                         )
+                    .with_columns((pl.col('# Posts') / pl.col('# Comments')).alias('Average # Comments/Post'))
+                    .collect()
+                    .join(df_schedule, left_on=agg_col, right_on='Date', how='left', )
+                    .sort(agg_col, descending=False)
+                    )
 
-    df_agg_posts = q.collect()
     utils.logger.info(f"Successfully aggregated engagement + sentiment metrics into {df_agg_posts.shape[0]} rows")
 
     return df_agg_posts
 
 
-def aggregate_comments(df_posts: pl.DataFrame, df_comments: pl.DataFrame) -> pl.DataFrame:
+def aggregate_comments(agg_col: str, df_comments: pl.DataFrame) -> pl.DataFrame:
     """
     Aggregate comments dataframe by date
-    :param df_posts: pl.DataFrame
+    :param agg_col: str
     :param df_comments: pl.DataFrame
     :return: pl.DataFrame
     """
-    # derive comment date in ET
-    df_comments = (df_comments.with_columns(
-        pl.from_pandas(utils.convert_utc(df_comments.to_pandas()['created_utc'])).alias('created_et')
-    ).with_columns(
-        pl.col('created_et').dt.strftime('%Y-%m-%d').alias('created_et_date')
-    )
-    )
-
-    # Note: Need to add post author to comment data
-    df_comments = (df_posts[['post_id', 'author']]
-                   .rename({'author': 'author_post'})
-                   .join(df_comments[['post_id', 'comment_id', 'created_et_date', 'author', 'text', 'is_op',
-                                      'score', 'permalink', 'comment_level',
-                                      'roberta_text_sentiment',
-                                      ]],
-                         on='post_id',
-                         how='inner',
-                         )
-                   )
-
-    assert df_comments.shape[0] <= df_comments.shape[0], "Post IDs were not unique when merging comments/posts"
-    utils.logger.info(f"Aggregating {df_comments.shape[0]} comments...")
+    utils.logger.info(f"Aggregating {df_comments.shape[0]} comments by {agg_col}")
 
     q = (df_comments.lazy()
-         .group_by('created_et_date')
+         .group_by(agg_col)
          .agg([pl.col('author').n_unique().alias('# Unique Commenting Users'),
                (pl.col("author_post").append(pl.col("author"))).n_unique().alias("# Unique Involved Users"),
                # post OR comment
@@ -188,7 +169,7 @@ def aggregate_comments(df_posts: pl.DataFrame, df_comments: pl.DataFrame) -> pl.
                 ).alias(f'Agreement Weighted Average Comment Text Sentiment'),
                ]
               )
-         .sort('created_et_date', descending=False)
+         .sort(agg_col, descending=False)
          )
 
     df_agg_comments = q.collect()
@@ -206,8 +187,9 @@ def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl.DataFr
     :return: pl.DataFrame
     """
     df_schedule, df_posts, df_comments = preprocess_aggregate(df_schedule, dict_sentiment)
-    df_agg_posts = aggregate_posts(df_posts)
-    df_agg_comments = aggregate_comments(df_posts, df_comments)
+    agg_col = 'created_et_date'
+    df_agg_posts = aggregate_posts(agg_col, df_schedule, df_posts)
+    df_agg_comments = aggregate_comments(agg_col, df_comments)
 
     df_agg = df_agg_posts.join(df_agg_comments,
                                on='created_et_date',
