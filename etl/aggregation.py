@@ -193,15 +193,16 @@ def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl.DataFr
     :return: pl.DataFrame
     """
     df_schedule, df_posts, df_comments = preprocess_aggregate(df_schedule, dict_sentiment)
-    agg_col = 'created_et_date'
-    df_agg_posts = aggregate_posts(agg_col, df_schedule, df_posts)
-    df_agg_comments = aggregate_comments(agg_col, df_comments)
+    for agg_col in ['created_et_date', 'boxscore_index']:
+        df_agg_posts = aggregate_posts(agg_col, df_schedule, df_posts)
+        df_agg_comments = aggregate_comments(agg_col, df_comments)
 
-    df_agg = df_agg_posts.join(df_agg_comments,
-                               on=agg_col,
-                               how='full',
-                               coalesce=True,
-                               )
-    utils.logger.info(f"Successfully aggregated posts/comments, resulting in {df_agg.shape[0]} rows")
+        df_agg = df_agg_posts.join(df_agg_comments,
+                                   on=agg_col,
+                                   how='full',
+                                   coalesce=True,
+                                   )
+        utils.logger.info(f"Successfully aggregated posts/comments by {agg_col}, resulting in {df_agg.shape[0]} rows")
+        df_agg.write_csv(f"{base_dir}data/derived/temp_{agg_col}.csv")
 
     return df_agg
