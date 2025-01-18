@@ -68,6 +68,7 @@ def calculate_streak(all_scores: List[int]) -> List[int]:
     :param all_scores: list
     :return: list
     """
+    utils.logger.info(f"Deriving Win/Loss streak for {len(all_scores)} games")
     streak = 0
     all_streaks = []
     for score in all_scores:
