@@ -1,1 +1,1 @@
-plugin_languages_ignored: jupyter notebook
+*.ipynb linguist-detectable=false
