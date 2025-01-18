@@ -204,8 +204,6 @@ def aggregate_all(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl.DataFr
                                    coalesce=True,
                                    )
         utils.logger.info(f"Successfully aggregated posts/comments by {agg_col}, resulting in {df_agg.shape[0]} rows")
-        df_agg.write_csv(f"{base_dir}data/derived/temp_{agg_col}.csv")
-
         dict_agg[agg_col] = df_agg
 
     return dict_agg
