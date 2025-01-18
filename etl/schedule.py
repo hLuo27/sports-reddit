@@ -147,7 +147,7 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
 
         utils.logger.info("Deriving metrics based on capacities + time zones")
         df_games_processed = (df_games_processed.with_columns(
-            (pl.col('Attendance') / pl.col('Capacity')).alias('% Capacity'),
+            (pl.col('Attendance') / pl.col('Capacity')).clip(upper_bound=1).alias('% Capacity'),
             (pl.col('Time Zone').replace({'ET': 'America/Toronto',
                                           'CT': 'America/Winnipeg',
                                           'MT': 'America/Edmonton',
