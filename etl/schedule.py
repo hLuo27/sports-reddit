@@ -154,6 +154,10 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
                                           'PT': 'America/Vancouver',
                                           'Sweden': 'Europe/Stockholm',
                                           })).alias('Time Zone Python'),
+            pl.col('Result').replace({'Win': 2,
+                                      'Loss': 0,
+                                      'OTL': 1,
+                                      }).str.to_integer().alias('Points'),
         )
             .with_columns(
             pl.struct(["Date", "Time", "Time Zone Python"])
@@ -162,7 +166,8 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
                               skip_nulls=True,
                               )
                 .dt.convert_time_zone('America/Toronto')
-                .alias("Datetime (ET)")
+                .alias("Datetime (ET)"),
+            (pl.col('Points').rolling_sum(window_size=5) / pl.lit(5 * 2)).alias("Points % L5"),  # last 5 games
         )
         )
         df_games_processed.write_csv(cache_filepath)
