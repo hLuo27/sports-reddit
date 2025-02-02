@@ -144,6 +144,9 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
             (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
             (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
         )
+            .with_columns(
+            (pl.col('PIM') / pl.col('Total PIM')).alias('% PIM')
+        )
         )
 
         utils.logger.info("Merging with arena capacities...")
