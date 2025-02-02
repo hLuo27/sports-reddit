@@ -145,7 +145,7 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
             (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
         )
             .with_columns(
-            (pl.col('PIM') / pl.col('Total PIM')).alias('% PIM')
+            (pl.col('PIM') / pl.col('Total PIM')).alias('PIM %')
         )
         )
 
