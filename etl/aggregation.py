@@ -48,8 +48,13 @@ def preprocess_aggregate(df_schedule: pl.DataFrame, dict_sentiment: Dict[str, pl
 
     utils.logger.info("Processing posts prior to aggregation...")
     df_posts = df_posts.with_columns(
-        pl.col('created_et').dt.replace_time_zone('America/Toronto', ambiguous='earliest').alias('created_et')
+        pl.col('created_et').dt.replace_time_zone('America/Toronto', ambiguous='earliest').alias('created_et'),
+        pl.when(pl.col("roberta_text_sentiment").abs() >= pl.col("roberta_title_sentiment").abs())
+            .then(pl.col("roberta_text_sentiment"))
+            .otherwise(pl.col("roberta_title_sentiment"))
+            .alias("post_sentiment"),  # most sentiment ~ 0 so take more extreme one
     )
+    df_posts = df_posts.drop(['roberta_text_sentiment', 'roberta_title_sentiment'])
 
     assert dict_sentiment['posts'].shape[0] == df_posts.shape[0], \
         "Missing Reddit data for some posts where we got sentiment scores"
@@ -123,26 +128,18 @@ def aggregate_posts(agg_col: str, df_schedule: pl.DataFrame, df_posts: pl.DataFr
 
     df_agg_posts = (df_posts.lazy()
                     .group_by(agg_col)
-                    .agg([pl.col('post_id').n_unique().alias('# Posts'),
-                          pl.col('# Comments').sum().alias('# Comments'),
-                          pl.col('author').n_unique().alias('# Unique Posting Users'),
-                          pl.col('score').mean().alias('Average # Upvotes/Post'),
-                          pl.col('upvote_ratio').mean().alias('Average Upvote Ratio/Post'),
-                          ]
-                         + [pl.col(f'roberta_{content_type}_sentiment').mean()
-                         .alias(f'Average Post {content_type.title()} Sentiment')
-                            for content_type in ['title', 'text']
-                            ]
-                         + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('# Comments')).sum()
-                             / pl.col('# Comments').sum()
-                             ).alias(f'Engagement Weighted Average Post {content_type.title()} Sentiment')
-                            for content_type in ['title', 'text']
-                            ]
-                         + [((pl.col(f'roberta_{content_type}_sentiment') * pl.col('score')).sum()
-                             / pl.col('score').sum()
-                             ).alias(f'Agreement Weighted Average Post {content_type.title()} Sentiment')
-                            for content_type in ['title', 'text']
-                            ]
+                    .agg(pl.col('post_id').n_unique().alias('# Posts'),
+                         pl.col('# Comments').sum().alias('# Comments'),
+                         pl.col('author').n_unique().alias('# Unique Posting Users'),
+                         pl.col('score').mean().alias('Average # Upvotes/Post'),
+                         pl.col('upvote_ratio').mean().alias('Average Upvote Ratio/Post'),
+                         pl.col('post_sentiment').mean().alias(f'Average Post Sentiment'),
+                         ((pl.col('post_sentiment') * pl.col('# Comments')).sum()
+                          / pl.col('# Comments').sum()
+                          ).alias('Engagement Weighted Average Post Sentiment'),
+                         ((pl.col('post_sentiment') * pl.col('score')).sum()
+                          / pl.col('score').sum()
+                          ).alias('Agreement Weighted Average Post Sentiment'),
                          )
                     .with_columns((pl.col('# Posts') / pl.col('# Comments')).alias('Average # Comments/Post'))
                     .collect()
