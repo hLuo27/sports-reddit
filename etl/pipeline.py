@@ -1,5 +1,6 @@
 import os
 import sys
+import pickle
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -36,6 +37,11 @@ def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: st
     df_schedule = pull_sportsipy_nhl(sportsipy_team)
     df_schedule = process_sportsipy_nhl(sportsipy_team, df_schedule)
     dict_agg = aggregate_all(df_schedule, dict_sentiment)
+
+    aggregated_filename = f'{base_dir}data/derived/aggregation_{sportsipy_team}.pkl'
+    utils.logger.info(f"Writing aggregated dictionary to {aggregated_filename}")
+    with open(aggregated_filename, "wb") as file:
+        pickle.dump(dict_agg, file)
 
 
 if __name__ == "__main__":
