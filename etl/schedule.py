@@ -144,6 +144,9 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
             (pl.col('PIM') + pl.col('Opponent PIM')).alias('Total PIM'),
             (pl.col('Arena').replace(sportsipy_arena_mapping).alias('Arena'))  # pre-requisite to merge
         )
+            .with_columns(
+            (pl.col('PIM') / pl.col('Total PIM')).alias('PIM %')
+        )
         )
 
         utils.logger.info("Merging with arena capacities...")
@@ -187,7 +190,8 @@ def process_sportsipy_nhl(team_abbr: str, df_games: pl.DataFrame) -> pl.DataFram
                 .alias("Datetime (ET)"),
             (pl.col('Points').rolling_sum(window_size=5) / pl.lit(5 * 2)
              ).alias("Points % Last 5 Games"),  # % points earned in last 5 games
-            (pl.col("Points").cum_sum() / (pl.col("Points").cum_count() * 2)
+            (pl.when(pl.arange(0, df_games_processed.height) < 4).then(None)  # Set to None for first 5 games
+             .otherwise(pl.col("Points").cum_sum() / (pl.col("Points").cum_count() * 2))
              ).alias("Points % Season to Date"),  # % points earned during the season so far
         )
         )
