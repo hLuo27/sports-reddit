@@ -40,8 +40,8 @@ def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: st
 
 if __name__ == "__main__":
     # post-COVID season 2023-24 is [2023-07-01, 2024-06-30]
-    processing_pipeline(subreddit_name="leafs",
-                        sportsipy_team="TOR",
+    processing_pipeline(subreddit_name="SanJoseSharks",
+                        sportsipy_team="SJS",
                         start_date="2023-07-01",
                         end_date="2024-06-30",
                         )
