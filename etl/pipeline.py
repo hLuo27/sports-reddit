@@ -1,5 +1,6 @@
 import os
 import sys
+import pickle
 
 base_dir = (os.path.join(os.path.dirname(__file__), '../').replace("\\", "/").replace("src/../", "")
             .replace("etl/../", "")
@@ -37,11 +38,16 @@ def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: st
     df_schedule = process_sportsipy_nhl(sportsipy_team, df_schedule)
     dict_agg = aggregate_all(df_schedule, dict_sentiment)
 
+    aggregated_filename = f'{base_dir}data/derived/aggregation_{sportsipy_team}.pkl'
+    utils.logger.info(f"Writing aggregated dictionary to {aggregated_filename}")
+    with open(aggregated_filename, "wb") as file:
+        pickle.dump(dict_agg, file)
+
 
 if __name__ == "__main__":
     # post-COVID season 2023-24 is [2023-07-01, 2024-06-30]
-    processing_pipeline(subreddit_name="leafs",
-                        sportsipy_team="TOR",
+    processing_pipeline(subreddit_name="SanJoseSharks",
+                        sportsipy_team="SJS",
                         start_date="2023-07-01",
                         end_date="2024-06-30",
                         )
