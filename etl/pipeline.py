@@ -33,6 +33,7 @@ def processing_pipeline(subreddit_name: str, sportsipy_team: str, start_date: st
     aggregated_filename = f'{base_dir}data/derived/aggregation_{sportsipy_team}.pkl'
     if os.path.exists(aggregated_filename) and not override_cache:
         utils.logger.info(f"Cached file for team found at {aggregated_filename} - now skipping")
+        return None
 
     df_posts, df_comments = pull_reddit(subreddit_name, start_date, end_date)
     df_posts_relevant, df_comments_relevant = classify_irrelevant(df_posts, df_comments)
