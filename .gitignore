@@ -17,3 +17,4 @@ data/model/*
 data/reddit/*
 data/derived/*
 data/sportsipy/*
+etl/nohup.out
