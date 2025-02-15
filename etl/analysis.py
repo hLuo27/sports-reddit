@@ -81,7 +81,6 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
     # Will concat all other metrics to this horizontally
     df_analysis = [pl.DataFrame({'Team': [sportsipy_team]})]
     y_cols = ['# Unique Involved Users',
-              'Average # Upvotes/Comment',
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
               ]
