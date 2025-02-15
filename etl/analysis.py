@@ -68,19 +68,24 @@ def process_agg_schedule(sportsipy_team: str) -> pl.DataFrame:
     return df_agg
 
 
-def analyze_team(df_agg: pl.DataFrame) -> pl.DataFrame:
+def analyze_team(sportsipy_team: str) -> pl.DataFrame:
     """
-    Analyze single-team df_agg
-    :param df_agg: pl.DataFrame
+    Retrieve, process, and analyze metrics of a single team
+    :param sportsipy_team: str
     :return: pl.DataFrame
     """
+    df_agg = process_agg_schedule(sportsipy_team)
+
+    # Will concat all other metrics to this horizontally
+    df_analysis = [pl.DataFrame({'Team': [sportsipy_team]})]
     y_cols = ['# Unique Involved Users',
               'Average # Upvotes/Comment',
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
               ]
+    
     # Get average metrics across the whole season
-    df_analysis = [df_agg.mean()[y_cols]]
+    df_analysis += [df_agg.mean()[y_cols]]
 
     # Get delta in average sentiment between a win and a loss
     q = (df_agg
