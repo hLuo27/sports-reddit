@@ -18,6 +18,10 @@ def process_agg_schedule(sportsipy_team: str) -> pl.DataFrame:
     :return: pl.DataFrame
     """
     raw_filepath = f'{base_dir}data/derived/aggregation_{sportsipy_team}.pkl'
+    if not os.path.exists(raw_filepath):
+        utils.logger.warning(f"Aggregated data not found at {raw_filepath} - now returning empty data")
+        return pl.DataFrame()
+
     utils.logger.info(f"Retrieving aggregated data from {raw_filepath}")
     with open(raw_filepath, "rb") as file:
         dict_agg = pickle.load(file)
