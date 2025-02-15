@@ -75,6 +75,8 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
     :return: pl.DataFrame
     """
     df_agg = process_agg_schedule(sportsipy_team)
+    if df_agg.is_empty():
+        return pl.DataFrame()
 
     # Will concat all other metrics to this horizontally
     df_analysis = [pl.DataFrame({'Team': [sportsipy_team]})]
@@ -83,7 +85,7 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
               ]
-    
+
     # Get average metrics across the whole season
     df_analysis += [df_agg.mean()[y_cols]]
 
