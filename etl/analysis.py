@@ -62,3 +62,28 @@ def process_agg_schedule(sportsipy_team: str) -> pl.DataFrame:
     )
 
     return df_agg
+
+
+def analyze_team(df_agg: pl.DataFrame) -> pl.DataFrame:
+    sentiment_cols = ['Agreement Weighted Average Post Sentiment',
+                      'Agreement Weighted Average Comment Text Sentiment',
+                      ]
+    # Get average metrics across the whole season
+    df_analysis = df_agg.mean()[['# Unique Involved Users', 'Average # Upvotes/Comment'] + sentiment_cols]
+
+    # Get delta in average sentiment between a win and a loss
+    q = (df_agg
+         .lazy()
+         .filter(pl.all_horizontal(pl.col('Result').is_not_null()))
+         .group_by('Result')
+         .agg([pl.col('boxscore_index').count().alias('Sample Size')]
+              + [pl.col(col).mean() for col in sentiment_cols])
+         .sort('Sample Size', descending=True)
+         )
+    df_q = q.collect()
+    df_q = df_q.filter(pl.col('Result') == 'Win')[sentiment_cols] - df_q.filter(pl.col('Result') == 'Loss')[
+        sentiment_cols]
+    df_q = df_q.rename({col: f'Win/Loss Delta  - {col}' for col in sentiment_cols})
+
+    df_analysis = pl.concat([df_analysis, df_q], how='horizontal')
+    return df_analysis
