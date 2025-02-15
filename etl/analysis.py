@@ -65,6 +65,11 @@ def process_agg_schedule(sportsipy_team: str) -> pl.DataFrame:
 
 
 def analyze_team(df_agg: pl.DataFrame) -> pl.DataFrame:
+    """
+    Analyze single-team df_agg
+    :param df_agg: pl.DataFrame
+    :return: pl.DataFrame
+    """
     y_cols = ['# Unique Involved Users',
               'Average # Upvotes/Comment',
               'Agreement Weighted Average Post Sentiment',
@@ -94,7 +99,7 @@ def analyze_team(df_agg: pl.DataFrame) -> pl.DataFrame:
                    .filter(pl.col(schedule_col).is_not_null())
                    .select([schedule_col] + y_cols)
                    .corr()
-                   .head(1) # correlation vs schedule_col
+                   .head(1)  # correlation vs schedule_col
                    [y_cols]
                    .rename({col: f'Correlation - {schedule_col} | {col}' for col in y_cols})
                    )
