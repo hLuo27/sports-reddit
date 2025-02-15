@@ -105,6 +105,9 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
     for schedule_col in ['Streak', 'Points % Last 5 Games', 'Points % Season to Date', 'Goal Differential', 'PIM %',
                          '% Capacity Next Home Game',
                          ]:
+        if df_agg[schedule_col].std() == 0:
+            utils.logger.warning(f"All values of {schedule_col} for {sportsipy_team} are the same, now skipping")
+            continue
         df_corr = (df_agg
                    .filter(pl.col(schedule_col).is_not_null())
                    .select([schedule_col] + y_cols)
