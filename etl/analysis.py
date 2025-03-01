@@ -79,7 +79,11 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
         return pl.DataFrame()
 
     # Will concat all other metrics to this horizontally
-    df_analysis = [pl.DataFrame({'Team': [sportsipy_team]})]
+    df_analysis = [pl.DataFrame({
+        'Team': [sportsipy_team],
+        'Season Points Actual': [df_agg['Points'].sum()],
+        'Average Home % Capacity': [df_agg.filter(pl.col('Location') == 'Home').select('% Capacity').mean().item()],
+    })]
     y_cols = ['# Unique Involved Users',
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
