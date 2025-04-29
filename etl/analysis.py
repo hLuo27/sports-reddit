@@ -103,7 +103,7 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
          )
     df_q = q.collect()
     df_q = df_q.filter(pl.col('Result') == 'Win')[y_cols] - df_q.filter(pl.col('Result') == 'Loss')[y_cols]
-    df_q = df_q.rename({col: f'Win/Loss Delta  - {col}' for col in y_cols})
+    df_q = df_q.rename({col: f'Win/Loss Delta - {col}' for col in y_cols})
     df_analysis += [df_q]
 
     for schedule_col in ['Streak', 'Points % Last 5 Games', 'Points % Season to Date', 'Goal Differential', 'PIM %',
