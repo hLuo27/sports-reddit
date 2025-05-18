@@ -16,6 +16,9 @@ plots/*
 data/model/*
 data/reddit/*
 data/derived/*
+!data/derived/aggregation_*.pkl
+!data/derived/nhl_*.csv
+!data/derived/analysis_all.xlsx
 data/sportsipy/*
 etl/nohup.out
 output/*
