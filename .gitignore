@@ -19,3 +19,4 @@ data/derived/*
 data/sportsipy/*
 etl/nohup.out
 output/*
+*.txt
