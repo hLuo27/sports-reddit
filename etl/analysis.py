@@ -93,14 +93,14 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
         'Season Points Actual': [df_agg['Points'].sum()],
         'Average Home % Capacity': [df_agg.filter(pl.col('Location') == 'Home').select('% Capacity').mean().item()],
     })]
-    y_cols = ['# Unique Involved Users',
-              'Relative Engagement',
+    y_cols = ['Relative Engagement',
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
               ]
 
-    # Get average metrics across the whole season
-    df_analysis += [df_agg.mean()[y_cols]]
+    # Get average metrics across the whole season. Average Relative Engagement is just 1
+    df_analysis += [df_agg.mean()[['# Unique Involved Users']
+                                  + [col for col in y_cols if col != 'Relative Engagement']]]
 
     # Get delta in average sentiment between a win and a loss
     q = (df_agg
