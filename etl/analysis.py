@@ -78,6 +78,13 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
     if df_agg.is_empty():
         return pl.DataFrame()
 
+    df_agg = df_agg.with_columns(
+        pl.col('Result').replace_strict(
+            {'Win': 2, 'OTL': 1, 'Loss': 0},
+            default=None
+        ).alias('Points Earned')
+    )
+
     # Will concat all other metrics to this horizontally
     df_analysis = [pl.DataFrame({
         'Team': [sportsipy_team],
@@ -102,12 +109,19 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
          .sort('Sample Size', descending=True)
          )
     df_q = q.collect()
-    df_q = df_q.filter(pl.col('Result') == 'Win')[y_cols] - df_q.filter(pl.col('Result') == 'Loss')[y_cols]
-    df_q = df_q.rename({col: f'Win/Loss Delta - {col}' for col in y_cols})
-    df_analysis += [df_q]
+
+    # Delta between regulation wins vs losses
+    df_regulation = df_q.filter(pl.col('Result') == 'Win')[y_cols] - df_q.filter(pl.col('Result') == 'Loss')[y_cols]
+    df_regulation = df_regulation.rename({col: f'Win/Loss Delta - {col}' for col in y_cols})
+
+    # Delta between regulation wins vs OTL
+    df_extra_time = df_q.filter(pl.col('Result') == 'Win')[y_cols] - df_q.filter(pl.col('Result') == 'OTL')[y_cols]
+    df_extra_time = df_extra_time.rename({col: f'Win/OTL Delta - {col}' for col in y_cols})
+
+    df_analysis += [df_regulation, df_extra_time]
 
     for schedule_col in ['Streak', 'Points % Last 5 Games', 'Points % Season to Date', 'Goal Differential', 'PIM %',
-                         '% Capacity Next Home Game',
+                         '% Capacity Next Home Game', 'Points Earned',
                          ]:
         if df_agg[schedule_col].std() == 0:
             utils.logger.warning(f"All values of {schedule_col} for {sportsipy_team} are the same, now skipping")
