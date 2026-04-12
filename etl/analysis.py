@@ -79,10 +79,12 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
         return pl.DataFrame()
 
     df_agg = df_agg.with_columns(
-        pl.col('Result').replace_strict(
-            {'Win': 2, 'OTL': 1, 'Loss': 0},
-            default=None
-        ).alias('Points Earned')
+        [
+            (pl.col('Result').replace_strict({'Win': 2, 'OTL': 1, 'Loss': 0}, default=None)
+             ).alias('Points Earned'),
+            (pl.col('# Unique Involved Users') / pl.col('# Unique Involved Users').mean()
+             ).alias('Relative Engagement'),
+        ]
     )
 
     # Will concat all other metrics to this horizontally
@@ -92,6 +94,7 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
         'Average Home % Capacity': [df_agg.filter(pl.col('Location') == 'Home').select('% Capacity').mean().item()],
     })]
     y_cols = ['# Unique Involved Users',
+              'Relative Engagement',
               'Agreement Weighted Average Post Sentiment',
               'Agreement Weighted Average Comment Text Sentiment',
               ]
@@ -135,6 +138,14 @@ def analyze_team(sportsipy_team: str) -> pl.DataFrame:
                    .rename({col: f'Correlation - {schedule_col} | {col}' for col in y_cols})
                    )
         df_analysis += [df_corr]
+
+    # Sample sizes when comparing W/L vs W/OTL
+    df_counts = pl.DataFrame({
+        'Total Wins': [(df_agg['Result'] == 'Win').sum()],
+        'Total Losses': [(df_agg['Result'] == 'Loss').sum()],
+        'Total OTLs': [(df_agg['Result'] == 'OTL').sum()],
+    })
+    df_analysis += [df_counts]
 
     df_analysis = pl.concat(df_analysis, how='horizontal')
     return df_analysis
